@@ -5,9 +5,10 @@ Verdeelt Tesla-laadkosten tussen bestuurders op basis van verbruikte kWh per rit
 
 ```bash
 npm test
-npm start          # demo-modus met fixtures/sample.json
+npm start   # http://localhost:3000 (demo-data zonder token)
 ```
 
-Echte data: zet `TESSIE_TOKEN`, `TESSIE_VIN`, optioneel `OWNER_NAME`, `BATTERY_KWH`, `HOME_PRICE_PER_KWH`.
+Gehost als statische PWA op GitHub Pages (workflow `.github/workflows/pages.yml`).
+Token, VIN en instellingen vul je in de app in en blijven in `localStorage` op het toestel; ze staan nooit in de repo.
 
-**Let op:** de Tessie-veldnamen (vooral waar het bestuurdersprofiel staat) in `src/tessie.js` zijn nog niet met een echt token getest.
+**Let op:** de Tessie-veldnamen (vooral waar het bestuurdersprofiel staat) in `public/js/tessie.js` en of de API vanuit de browser (CORS) bereikbaar is, zijn nog niet met een echt token getest. Gebruik de knop "Ruwe data" in de app om dit te controleren.

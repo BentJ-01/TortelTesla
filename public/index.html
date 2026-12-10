@@ -1,24 +1,58 @@
 <!DOCTYPE html>
 <html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tesla laadkosten</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#111827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Laadkosten">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
 body{font:16px system-ui;max-width:640px;margin:1rem auto;padding:0 1rem}
 table{width:100%;border-collapse:collapse}td,th{padding:.4rem;border-bottom:1px solid #ddd;text-align:right}
-td:first-child,th:first-child{text-align:left}.demo{background:#fff3cd;padding:.5rem;border-radius:6px}
+td:first-child,th:first-child{text-align:left}.demo,.err{background:#fff3cd;padding:.5rem;border-radius:6px}.err{background:#fde2e2}
+label{display:block;margin:.4rem 0}input{width:100%;padding:.4rem;box-sizing:border-box}
+details{margin:1rem 0}pre{overflow:auto;font-size:12px}
 </style></head><body>
 <h1>Laadkosten</h1>
 <input type="month" id="m">
-<div id="out"></div>
-<script>
-const m=document.getElementById('m'),out=document.getElementById('out'),eur=x=>'€ '+x.toFixed(2);
-m.value=new Date().toISOString().slice(0,7);
+<details id="cfg"><summary>Instellingen</summary>
+<label>Tessie-token<input id="token" type="password" autocomplete="off"></label>
+<label>VIN<input id="vin"></label>
+<label>Eigenaar (betaalt de factuur)<input id="owner"></label>
+<label>Accucapaciteit (kWh)<input id="cap" type="number" step="0.1"></label>
+<label>Thuisprijs (€/kWh, optioneel)<input id="home" type="number" step="0.001"></label>
+<button id="save">Opslaan</button> <button id="raw">Ruwe data</button>
+<p><small>Alles blijft op dit toestel (localStorage). Zonder token zie je demo-data.</small></p>
+</details>
+<div id="out"></div><pre id="rawout"></pre>
+<script type="module">
+import { splitCosts, settlement } from './js/split.js';
+import { fetchMonth, fetchRaw } from './js/tessie.js';
+const $=id=>document.getElementById(id),eur=x=>'€ '+x.toFixed(2);
+const KEYS={token:'token',vin:'vin',owner:'owner',cap:'cap',home:'home'};
+const cfg=()=>Object.fromEntries(Object.entries(KEYS).map(([k,id])=>[k,$(id).value.trim()]));
+for(const [k,id] of Object.entries(KEYS))$(id).value=localStorage.getItem('cfg.'+k)??(k==='owner'?'Bent':k==='cap'?'75':'');
+$('m').value=new Date().toISOString().slice(0,7);
 async function load(){
-  const r=await (await fetch('/api/report?month='+m.value)).json();
-  out.innerHTML=(r.demo?'<p class="demo">Demo-data (geen Tessie-token ingesteld)</p>':'')+
-  '<table><tr><th>Bestuurder</th><th>km</th><th>kWh</th><th>Kosten</th></tr>'+
-  r.totals.map(t=>`<tr><td>${t.driver}</td><td>${t.km.toFixed(0)}</td><td>${t.kwh.toFixed(1)}</td><td>${eur(t.cost)}</td></tr>`).join('')+'</table>'+
-  '<h3>Af te rekenen</h3>'+(r.settlement.map(s=>`<p>${s.from} → ${s.to}: <b>${eur(s.amount)}</b></p>`).join('')||'<p>Niets.</p>')+
-  `<small>Toegewezen ${eur(r.allocated)} van ${eur(r.actual)} werkelijk geladen.</small>`;
+  const c=cfg(),demo=!(c.token&&c.vin);
+  try{
+    let data;
+    if(demo)data=await (await fetch('sample.json')).json();
+    else{const [y,m]=$('m').value.split('-').map(Number);data=await fetchMonth({token:c.token,vin:c.vin,from:Date.UTC(y,m-1,1),to:Date.UTC(y,m,1)});}
+    const r=splitCosts(data,{capacityKwh:Number(c.cap)||75,homePrice:c.home?Number(c.home):null});
+    const actual=r.actual,st=settlement(r,c.owner||'Bent');
+    $('out').innerHTML=(demo?'<p class="demo">Demo-data (geen Tessie-token ingesteld)</p>':'')+
+    '<table><tr><th>Bestuurder</th><th>km</th><th>kWh</th><th>Kosten</th></tr>'+
+    r.totals.map(t=>`<tr><td>${t.driver}</td><td>${t.km.toFixed(0)}</td><td>${t.kwh.toFixed(1)}</td><td>${eur(t.cost)}</td></tr>`).join('')+'</table>'+
+    '<h3>Af te rekenen</h3>'+(st.map(s=>`<p>${s.from} → ${s.to}: <b>${eur(s.amount)}</b></p>`).join('')||'<p>Niets.</p>')+
+    `<small>Toegewezen ${eur(r.allocated)} van ${eur(actual)} werkelijk geladen.</small>`;
+  }catch(e){$('out').innerHTML=`<p class="err">${e.message}</p>`}
 }
-m.onchange=load;load();
+$('m').onchange=load;
+$('save').onclick=()=>{for(const [k,v] of Object.entries(cfg()))localStorage.setItem('cfg.'+k,v);load()};
+$('raw').onclick=async()=>{const c=cfg();const [y,m]=$('m').value.split('-').map(Number);
+  try{$('rawout').textContent=JSON.stringify(await fetchRaw({token:c.token,vin:c.vin,from:Date.UTC(y,m-1,1),to:Date.UTC(y,m,1)}),null,1).slice(0,6000)}catch(e){$('rawout').textContent=e.message}};
+load();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>

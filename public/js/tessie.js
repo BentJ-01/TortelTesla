@@ -1,6 +1,6 @@
-// Tessie-adapter. Zet API-antwoorden om naar een genormaliseerd model.
+// Tessie-adapter (draait in de browser). Zet API-antwoorden om naar een genormaliseerd model.
 // LET OP: veldnamen zijn gebaseerd op de Tessie-docs en nog niet getest met een echt token.
-// Controleer met `npm run probe` en pas normalize* aan indien nodig.
+// Controleer met de knop 'Ruwe data' in de app en pas normalize* aan indien nodig.
 
 const BASE = 'https://api.tessie.com';
 
@@ -33,4 +33,11 @@ export async function fetchMonth({ token, vin, from, to }) {
   const params = { from: Math.floor(from / 1000), to: Math.floor(to / 1000), format: 'json' };
   const [drives, charges] = await Promise.all([get(`/${vin}/drives`, params, token), get(`/${vin}/charges`, params, token)]);
   return { drives: drives.results.map(normalizeDrive), charges: charges.results.map(normalizeCharge) };
+}
+
+// Ruwe antwoorden (eerste items), om veldnamen te controleren.
+export async function fetchRaw({ token, vin, from, to }) {
+  const params = { from: Math.floor(from / 1000), to: Math.floor(to / 1000), format: 'json' };
+  const [d, c] = await Promise.all([get(`/${vin}/drives`, params, token), get(`/${vin}/charges`, params, token)]);
+  return { drive: d.results?.[0], charge: c.results?.[0] };
 }

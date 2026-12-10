@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { splitCosts, settlement } from '../src/split.js';
-import sample from '../fixtures/sample.json' with { type: 'json' };
+import { splitCosts, settlement } from '../public/js/split.js';
+import sample from '../public/sample.json' with { type: 'json' };
 
 test('gebruikt prijs van de vorige laadbeurt', () => {
   const r = splitCosts(sample, { capacityKwh: 75 });

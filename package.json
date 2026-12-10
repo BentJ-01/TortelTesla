@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node src/server.js",
+    "start": "python3 -m http.server 3000 -d public",
     "test": "node --test"
   }
 }
