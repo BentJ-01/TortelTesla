@@ -27,6 +27,9 @@ const range = () => ({ from: Date.UTC(ym.y, ym.m, 1), to: Date.UTC(ym.y, ym.m + 
 async function load() {
   const { from, to } = range();
   error = null;
+  const app = $('app');
+  app.setAttribute('aria-busy', 'true');
+  const t = setTimeout(() => app.classList.add('busy'), 150);
   try {
     if (isDemo()) {
       const s = await (await fetch('sample.json')).json();
@@ -38,10 +41,15 @@ async function load() {
   } catch (e) {
     data = null;
     error = e.message;
+  } finally {
+    clearTimeout(t);
+    app.classList.remove('busy');
+    app.removeAttribute('aria-busy');
   }
   render();
 }
 
+const check = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 
 function render() {
@@ -51,9 +59,9 @@ function render() {
 
   const banners = [];
   if (isDemo()) banners.push('<div class="banner">Demo-data. Vul je Tessie-gegevens in om echte ritten te zien. <button data-open="settings">Instellingen</button></div>');
-  if (error) banners.push(`<div class="banner err" role="alert"></div>`);
+  if (error) banners.push(`<div class="banner err" role="alert"><span></span><button data-act="retry">Opnieuw proberen</button><button data-open="settings">Instellingen</button></div>`);
   $('banners').innerHTML = banners.join('');
-  if (error) $('banners').querySelector('.err').textContent = `Laden mislukt: ${error}`;
+  if (error) $('banners').querySelector('.err span').textContent = error;
 
   if (!data) { for (const id of ['hero', 'split', 'tripsWrap', 'chargesWrap']) $(id).innerHTML = ''; return; }
 
@@ -72,7 +80,9 @@ function render() {
     <p>Haar ritten ${eur(own(PARTNER))} + de helft van samen ${eur(own(SHARED) / 2)}</p>
     ${r.unassigned ? `<p class="stale">${r.unassigned} ${r.unassigned === 1 ? 'rit wacht' : 'ritten wachten'} op een bestuurder (${eur(r.unassignedCost)} nog niet meegeteld)</p>` : ''}
     ${stale ? `<p class="stale">Het bedrag is gewijzigd sinds je afrekende (${eur(done.amount)}).</p>` : ''}
-    <button class="settle" id="settle">${done ? 'Afgerekend ✓ Ongedaan maken' : 'Markeer als afgerekend'}</button>`;
+    <button class="settle" id="settle">${done ? `${check}Afgerekend · Ongedaan maken` : 'Markeer als afgerekend'}</button>`;
+  const status = st.amount < 0.005 ? `Alles is gelijk in ${label}` : `${PARTNER} betaalt ${OWNER} ${eur(st.amount)} voor ${label}${done ? ', afgerekend' : ''}`;
+  if ($('sr').textContent !== status) $('sr').textContent = status;
 
   // Verdeling
   const sum = own(OWNER) + own(SHARED) + own(PARTNER);
@@ -94,7 +104,7 @@ function render() {
     const radios = [OWNER, SHARED, PARTNER].map((n) => `<input type="radio" name="d${x.at}" id="d${x.at}-${n}" value="${n}"${x.driver === n ? ' checked' : ''}><label for="d${x.at}-${n}">${n}</label>`).join('');
     return `<li class="trip${open ? ' open' : ''}" data-at="${x.at}">
       <div class="trip-main"><div><div class="when">${dtf.format(x.at)}</div><div class="meta num">${nr(x.km, 0)} km · ${nr(x.kwh)} kWh · ${eur(x.price)}/kWh</div></div><div class="cost num">${eur(x.cost)}</div></div>
-      <div class="seg" role="radiogroup" aria-label="Bestuurder">${radios}</div>${note ? `<div class="note">${note}</div>` : ''}</li>`;
+      <div class="seg" role="radiogroup" aria-label="Bestuurder voor de rit van ${dtf.format(x.at)}">${radios}</div>${note ? `<div class="note">${note}</div>` : ''}</li>`;
   });
   $('tripsWrap').innerHTML = `<div class="section-head"><h2>Ritten</h2><span>${r.rows.length} deze maand</span></div>` +
     (trips.length ? `<ul class="trips">${trips.join('')}</ul>` : '<div class="card empty">Nog geen ritten in deze maand.</div>');
@@ -112,6 +122,7 @@ function render() {
 document.addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t) return;
+  if (t.dataset.act === 'retry') load();
   if (t.id === 'prev') { ym = ym.m === 0 ? { y: ym.y - 1, m: 11 } : { y: ym.y, m: ym.m - 1 }; load(); }
   if (t.id === 'next') { ym = ym.m === 11 ? { y: ym.y + 1, m: 0 } : { y: ym.y, m: ym.m + 1 }; load(); }
   if (t.id === 'settle') {
@@ -135,11 +146,18 @@ $('tripsWrap').addEventListener('change', (e) => {
 // Instellingen
 const sheet = $('sheet');
 function openSettings() {
-  $('token').value = cfg.token; $('vin').value = cfg.vin; $('cap').value = cfg.cap; $('home').value = cfg.home; $('rawout').textContent = '';
+  $('token').value = cfg.token; $('vin').value = cfg.vin; $('cap').value = cfg.cap; $('home').value = cfg.home; $('rawout').textContent = ''; $('formErr').textContent = '';
   sheet.showModal();
 }
 $('settingsForm').addEventListener('submit', (e) => {
   if (e.submitter?.value === 'cancel') return;
+  const token = $('token').value.trim(), vin = $('vin').value.trim();
+  if (Boolean(token) !== Boolean(vin)) { // half ingevuld: sheet blijft open
+    e.preventDefault();
+    $('formErr').textContent = token ? 'Vul ook de VIN in.' : 'Vul ook het Tessie-token in.';
+    $(token ? 'vin' : 'token').focus();
+    return;
+  }
   cfg = { token: $('token').value.trim(), vin: $('vin').value.trim(), cap: $('cap').value.trim() || String(DEFAULT_CAPACITY_KWH), home: $('home').value.trim() };
   store.set('cfg', cfg); load();
 });

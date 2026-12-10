@@ -4,11 +4,20 @@
 
 const BASE = 'https://api.tessie.com';
 
+function explain(status) {
+  if (status === 401 || status === 403) return 'Het token is ongeldig of verlopen. Controleer je instellingen.';
+  if (status === 404) return 'Auto niet gevonden. Controleer de VIN in je instellingen.';
+  if (status === 429) return 'Te veel verzoeken bij Tessie. Probeer het over een minuut opnieuw.';
+  return `Tessie antwoordde met fout ${status}.`;
+}
+
 async function get(path, params, token) {
   const url = new URL(BASE + path);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-  if (!res.ok) throw new Error(`Tessie ${path}: ${res.status} ${await res.text()}`);
+  let res;
+  try { res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } }); }
+  catch { throw new Error('Geen verbinding met Tessie. Controleer je internet; als dat klopt, blokkeert de browser het verzoek.'); }
+  if (!res.ok) throw new Error(explain(res.status)); // geen pad of VIN in de melding
   return res.json();
 }
 
