@@ -30,8 +30,10 @@ export function normalizeCharge(c) {
 }
 
 export async function fetchMonth({ token, vin, from, to }) {
-  const params = { from: Math.floor(from / 1000), to: Math.floor(to / 1000), format: 'json' };
-  const [drives, charges] = await Promise.all([get(`/${vin}/drives`, params, token), get(`/${vin}/charges`, params, token)]);
+  // Laadbeurten ook van ervoor ophalen: een rit begin van de maand gebruikt de vorige laadprijs.
+  const lookback = 45 * 86400000;
+  const p = (f) => ({ from: Math.floor(f / 1000), to: Math.floor(to / 1000), format: 'json' });
+  const [drives, charges] = await Promise.all([get(`/${vin}/drives`, p(from), token), get(`/${vin}/charges`, p(from - lookback), token)]);
   return { drives: drives.results.map(normalizeDrive), charges: charges.results.map(normalizeCharge) };
 }
 

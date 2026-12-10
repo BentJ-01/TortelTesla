@@ -1,11 +1,122 @@
 {
-  "charges": [
-    { "at": 1764547200000, "energyKwh": 50, "cost": 20 },
-    { "at": 1765152000000, "energyKwh": 40, "cost": 22 }
-  ],
-  "drives": [
-    { "at": 1764633600000, "driver": "Bent", "km": 120, "startBattery": 80, "endBattery": 60, "energyKwh": null },
-    { "at": 1764720000000, "driver": "Partner", "km": 40, "startBattery": 60, "endBattery": 54, "energyKwh": null },
-    { "at": 1765238400000, "driver": "Partner", "km": 80, "startBattery": 90, "endBattery": 75, "energyKwh": null }
-  ]
+ "charges": [
+  {
+   "at": 1764576000000,
+   "energyKwh": 52.1,
+   "cost": 20.84
+  },
+  {
+   "at": 1765306800000,
+   "energyKwh": 41.3,
+   "cost": 22.72
+  },
+  {
+   "at": 1765918800000,
+   "energyKwh": 28.0,
+   "cost": null
+  },
+  {
+   "at": 1766494800000,
+   "energyKwh": 46.5,
+   "cost": 24.65
+  }
+ ],
+ "drives": [
+  {
+   "at": 1764663000000,
+   "driver": "Bent",
+   "km": 34,
+   "startBattery": 82,
+   "endBattery": 76,
+   "energyKwh": null
+  },
+  {
+   "at": 1764697200000,
+   "driver": "Bent",
+   "km": 36,
+   "startBattery": 76,
+   "endBattery": 70,
+   "energyKwh": null
+  },
+  {
+   "at": 1764842700000,
+   "driver": "Hannah",
+   "km": 22,
+   "startBattery": 70,
+   "endBattery": 66,
+   "energyKwh": null
+  },
+  {
+   "at": 1765031400000,
+   "driver": null,
+   "km": 58,
+   "startBattery": 66,
+   "endBattery": 56,
+   "energyKwh": null
+  },
+  {
+   "at": 1765098900000,
+   "driver": "Hannah",
+   "km": 41,
+   "startBattery": 56,
+   "endBattery": 49,
+   "energyKwh": null
+  },
+  {
+   "at": 1765476000000,
+   "driver": "Bent",
+   "km": 118,
+   "startBattery": 88,
+   "endBattery": 66,
+   "energyKwh": null
+  },
+  {
+   "at": 1765628400000,
+   "driver": "Hannah",
+   "km": 27,
+   "startBattery": 66,
+   "endBattery": 61,
+   "energyKwh": null
+  },
+  {
+   "at": 1765791900000,
+   "driver": "Bent",
+   "km": 32,
+   "startBattery": 61,
+   "endBattery": 55,
+   "energyKwh": null
+  },
+  {
+   "at": 1766056200000,
+   "driver": "Hannah",
+   "km": 74,
+   "startBattery": 92,
+   "endBattery": 79,
+   "energyKwh": null
+  },
+  {
+   "at": 1766247900000,
+   "driver": "Bent",
+   "km": 29,
+   "startBattery": 79,
+   "endBattery": 74,
+   "energyKwh": null
+  },
+  {
+   "at": 1766649600000,
+   "driver": "Hannah",
+   "km": 63,
+   "startBattery": 90,
+   "endBattery": 79,
+   "energyKwh": null
+  },
+  {
+   "at": 1766863800000,
+   "driver": null,
+   "km": 46,
+   "startBattery": 79,
+   "endBattery": 71,
+   "energyKwh": null
+  }
+ ]
 }

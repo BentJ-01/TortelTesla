@@ -1,58 +1,52 @@
 <!DOCTYPE html>
-<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="nl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tesla laadkosten</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#111827">
+<meta name="theme-color" content="#f2f4f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#090e1c" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Laadkosten">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<style>
-body{font:16px system-ui;max-width:640px;margin:1rem auto;padding:0 1rem}
-table{width:100%;border-collapse:collapse}td,th{padding:.4rem;border-bottom:1px solid #ddd;text-align:right}
-td:first-child,th:first-child{text-align:left}.demo,.err{background:#fff3cd;padding:.5rem;border-radius:6px}.err{background:#fde2e2}
-label{display:block;margin:.4rem 0}input{width:100%;padding:.4rem;box-sizing:border-box}
-details{margin:1rem 0}pre{overflow:auto;font-size:12px}
-</style></head><body>
-<h1>Laadkosten</h1>
-<input type="month" id="m">
-<details id="cfg"><summary>Instellingen</summary>
-<label>Tessie-token<input id="token" type="password" autocomplete="off"></label>
-<label>VIN<input id="vin"></label>
-<label>Eigenaar (betaalt de factuur)<input id="owner"></label>
-<label>Accucapaciteit (kWh)<input id="cap" type="number" step="0.1"></label>
-<label>Thuisprijs (€/kWh, optioneel)<input id="home" type="number" step="0.001"></label>
-<button id="save">Opslaan</button> <button id="raw">Ruwe data</button>
-<p><small>Alles blijft op dit toestel (localStorage). Zonder token zie je demo-data.</small></p>
-</details>
-<div id="out"></div><pre id="rawout"></pre>
-<script type="module">
-import { splitCosts, settlement } from './js/split.js';
-import { fetchMonth, fetchRaw } from './js/tessie.js';
-const $=id=>document.getElementById(id),eur=x=>'€ '+x.toFixed(2);
-const KEYS={token:'token',vin:'vin',owner:'owner',cap:'cap',home:'home'};
-const cfg=()=>Object.fromEntries(Object.entries(KEYS).map(([k,id])=>[k,$(id).value.trim()]));
-for(const [k,id] of Object.entries(KEYS))$(id).value=localStorage.getItem('cfg.'+k)??(k==='owner'?'Bent':k==='cap'?'75':'');
-$('m').value=new Date().toISOString().slice(0,7);
-async function load(){
-  const c=cfg(),demo=!(c.token&&c.vin);
-  try{
-    let data;
-    if(demo)data=await (await fetch('sample.json')).json();
-    else{const [y,m]=$('m').value.split('-').map(Number);data=await fetchMonth({token:c.token,vin:c.vin,from:Date.UTC(y,m-1,1),to:Date.UTC(y,m,1)});}
-    const r=splitCosts(data,{capacityKwh:Number(c.cap)||75,homePrice:c.home?Number(c.home):null});
-    const actual=r.actual,st=settlement(r,c.owner||'Bent');
-    $('out').innerHTML=(demo?'<p class="demo">Demo-data (geen Tessie-token ingesteld)</p>':'')+
-    '<table><tr><th>Bestuurder</th><th>km</th><th>kWh</th><th>Kosten</th></tr>'+
-    r.totals.map(t=>`<tr><td>${t.driver}</td><td>${t.km.toFixed(0)}</td><td>${t.kwh.toFixed(1)}</td><td>${eur(t.cost)}</td></tr>`).join('')+'</table>'+
-    '<h3>Af te rekenen</h3>'+(st.map(s=>`<p>${s.from} → ${s.to}: <b>${eur(s.amount)}</b></p>`).join('')||'<p>Niets.</p>')+
-    `<small>Toegewezen ${eur(r.allocated)} van ${eur(actual)} werkelijk geladen.</small>`;
-  }catch(e){$('out').innerHTML=`<p class="err">${e.message}</p>`}
-}
-$('m').onchange=load;
-$('save').onclick=()=>{for(const [k,v] of Object.entries(cfg()))localStorage.setItem('cfg.'+k,v);load()};
-$('raw').onclick=async()=>{const c=cfg();const [y,m]=$('m').value.split('-').map(Number);
-  try{$('rawout').textContent=JSON.stringify(await fetchRaw({token:c.token,vin:c.vin,from:Date.UTC(y,m-1,1),to:Date.UTC(y,m,1)}),null,1).slice(0,6000)}catch(e){$('rawout').textContent=e.message}};
-load();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-</script></body></html>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head><body>
+<div class="app">
+  <header class="top">
+    <div class="month">
+      <button class="icon-btn" id="prev" aria-label="Vorige maand"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <h1 id="monthLabel" aria-live="polite"></h1>
+      <button class="icon-btn" id="next" aria-label="Volgende maand"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <button class="icon-btn" id="settingsBtn" aria-label="Instellingen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </header>
+  <div id="banners"></div>
+  <section id="hero" class="hero" aria-label="Afrekening"></section>
+  <section id="split" class="card" aria-label="Verdeling"></section>
+  <section id="tripsWrap" aria-label="Ritten"></section>
+  <details id="chargesWrap" class="card"></details>
+</div>
+
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <form method="dialog" class="sheet" id="settingsForm">
+    <h2 id="sheetTitle">Instellingen</h2>
+    <label class="field" for="token">Tessie-token<input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label class="field" for="vin">VIN van de Tesla<input id="vin" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <div class="row">
+      <label class="field" for="cap">Accu (kWh)<input id="cap" inputmode="decimal"></label>
+      <label class="field" for="home">Thuisprijs (€/kWh)<input id="home" inputmode="decimal" placeholder="optioneel"></label>
+    </div>
+    <p class="privacy">Alles blijft op dit toestel. Ritten die je zelf toewijst ook. Zonder token zie je demo-data.</p>
+    <pre id="rawout"></pre>
+    <div class="actions">
+      <button type="button" class="btn" id="raw">Ruwe Tessie-data</button>
+      <button class="btn" value="cancel" formnovalidate>Sluiten</button>
+      <button class="btn primary" value="save">Opslaan</button>
+    </div>
+  </form>
+</dialog>
+<script type="module" src="js/app.js"></script>
+</body></html>

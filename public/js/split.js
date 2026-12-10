@@ -1,11 +1,25 @@
-// Pure logic: verdeel laadkosten over bestuurders.
+// Pure logica: verdeel laadkosten over Bent en Hannah.
 // Elke rit krijgt de prijs/kWh van de laatste laadbeurt vóór die rit.
+// Een rit "Samen" wordt 50/50 verdeeld.
 
-const DEFAULT_CAPACITY_KWH = 75;
+export const OWNER = 'Bent';
+export const PARTNER = 'Hannah';
+export const SHARED = 'Samen';
+export const DEFAULT_CAPACITY_KWH = 75;
+
+/** Zet een Tessie-profielnaam om naar Bent/Hannah, of null als we het niet herkennen. */
+export function canonicalDriver(raw) {
+  if (!raw) return null;
+  const s = String(raw).trim().toLowerCase();
+  if (s.startsWith('bent')) return OWNER;
+  if (s.startsWith('hannah')) return PARTNER;
+  if (s === 'samen') return SHARED;
+  return null;
+}
 
 export function pricePerKwh(charge, homePrice) {
   if (charge.energyKwh > 0 && charge.cost != null) return charge.cost / charge.energyKwh;
-  return homePrice ?? null; // thuisladen zonder kosten: vaste prijs uit config
+  return homePrice ?? null; // thuisladen zonder kosten: vaste prijs uit instellingen
 }
 
 export function driveEnergyKwh(drive, capacityKwh = DEFAULT_CAPACITY_KWH) {
@@ -14,37 +28,52 @@ export function driveEnergyKwh(drive, capacityKwh = DEFAULT_CAPACITY_KWH) {
   return Math.max(0, (delta / 100) * capacityKwh);
 }
 
+const inRange = (t, r) => !r || (t >= r.from && t < r.to);
+const blank = () => ({ km: 0, kwh: 0, cost: 0, drives: 0 });
+
 /**
  * @param {{charges: Array, drives: Array}} data  genormaliseerd (zie tessie.js)
- * @param {{capacityKwh?: number, homePrice?: number, defaultDriver?: string}} opts
+ * @param {{capacityKwh?: number, homePrice?: number|null, overrides?: Record<string,string>, range?: {from:number,to:number}}} opts
  */
 export function splitCosts({ charges, drives }, opts = {}) {
-  const { capacityKwh = DEFAULT_CAPACITY_KWH, homePrice = null, defaultDriver = 'Onbekend' } = opts;
-  const priced = charges
-    .map((c) => ({ at: c.at, price: pricePerKwh(c, homePrice) }))
-    .filter((c) => c.price != null)
-    .sort((a, b) => a.at - b.at);
+  const { capacityKwh = DEFAULT_CAPACITY_KWH, homePrice = null, overrides = {}, range = null } = opts;
 
-  const totals = {};
+  const chargeRows = charges
+    .map((c) => ({ ...c, price: pricePerKwh(c, homePrice) }))
+    .sort((a, b) => a.at - b.at);
+  const priced = chargeRows.filter((c) => c.price != null);
+
+  const totals = { [OWNER]: blank(), [PARTNER]: blank(), [SHARED]: blank(), Onbekend: blank() };
   const rows = [];
-  for (const d of [...drives].sort((a, b) => a.at - b.at)) {
+  for (const d of drives.filter((x) => inRange(x.at, range)).sort((a, b) => a.at - b.at)) {
     const prev = [...priced].reverse().find((c) => c.at <= d.at) ?? priced[0] ?? null;
     const kwh = driveEnergyKwh(d, capacityKwh);
     const price = prev?.price ?? 0;
     const cost = kwh * price;
-    const driver = d.driver || defaultDriver;
-    totals[driver] ??= { driver, km: 0, kwh: 0, cost: 0, drives: 0 };
-    const t = totals[driver];
+    const detected = canonicalDriver(d.driver);
+    const driver = overrides[d.at] ?? detected;
+    const t = totals[driver ?? 'Onbekend'];
     t.km += d.km ?? 0; t.kwh += kwh; t.cost += cost; t.drives += 1;
-    rows.push({ at: d.at, driver, km: d.km ?? 0, kwh, price, cost });
+    rows.push({ at: d.at, driver, detected, overridden: overrides[d.at] != null, km: d.km ?? 0, kwh, price, cost });
   }
-  const list = Object.values(totals);
-  const allocated = list.reduce((s, t) => s + t.cost, 0);
-  const actual = charges.reduce((s, c) => s + (c.cost ?? (c.energyKwh * (homePrice ?? 0))), 0);
-  return { totals: list, rows, allocated, actual };
+
+  const perPerson = {
+    [OWNER]: totals[OWNER].cost + totals[SHARED].cost / 2,
+    [PARTNER]: totals[PARTNER].cost + totals[SHARED].cost / 2,
+  };
+  const monthCharges = chargeRows.filter((c) => inRange(c.at, range));
+  const actual = monthCharges.reduce((s, c) => s + (c.cost ?? c.energyKwh * (homePrice ?? 0)), 0);
+  return {
+    rows, totals, perPerson,
+    allocated: perPerson[OWNER] + perPerson[PARTNER],
+    unassigned: totals.Onbekend.drives,
+    unassignedCost: totals.Onbekend.cost,
+    actual,
+    chargeRows: monthCharges,
+  };
 }
 
-/** Wie betaalt wie: eigenaar betaalt de factuur, de ander betaalt zijn/haar deel terug. */
-export function settlement(result, owner) {
-  return result.totals.filter((t) => t.driver !== owner).map((t) => ({ from: t.driver, to: owner, amount: t.cost }));
+/** De eigenaar betaalt de Tesla-factuur; de partner betaalt haar deel terug. */
+export function settlement(result) {
+  return { from: PARTNER, to: OWNER, amount: result.perPerson[PARTNER] };
 }
