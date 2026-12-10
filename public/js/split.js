@@ -54,7 +54,7 @@ export function splitCosts({ charges, drives }, opts = {}) {
     const driver = overrides[d.at] ?? detected;
     const t = totals[driver ?? 'Onbekend'];
     t.km += d.km ?? 0; t.kwh += kwh; t.cost += cost; t.drives += 1;
-    rows.push({ at: d.at, driver, detected, overridden: overrides[d.at] != null, km: d.km ?? 0, kwh, price, cost });
+    rows.push({ at: d.at, driver, detected, overridden: overrides[d.at] != null, km: d.km ?? 0, kwh, price, cost, from: d.from ?? null, to: d.to ?? null });
   }
 
   const perPerson = {

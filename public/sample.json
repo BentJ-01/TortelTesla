@@ -28,7 +28,9 @@
    "km": 34,
    "startBattery": 82,
    "endBattery": 76,
-   "energyKwh": null
+   "energyKwh": null,
+   "from": "Thuis",
+   "to": "Turnhout"
   },
   {
    "at": 1764697200000,
@@ -36,7 +38,9 @@
    "km": 36,
    "startBattery": 76,
    "endBattery": 70,
-   "energyKwh": null
+   "energyKwh": null,
+   "from": "Turnhout",
+   "to": "Thuis"
   },
   {
    "at": 1764842700000,
@@ -44,7 +48,9 @@
    "km": 22,
    "startBattery": 70,
    "endBattery": 66,
-   "energyKwh": null
+   "energyKwh": null,
+   "from": "Thuis",
+   "to": "Vosselaar"
   },
   {
    "at": 1765031400000,
@@ -52,7 +58,9 @@
    "km": 58,
    "startBattery": 66,
    "endBattery": 56,
-   "energyKwh": null
+   "energyKwh": null,
+   "from": "Thuis",
+   "to": "Antwerpen"
   },
   {
    "at": 1765098900000,
@@ -60,7 +68,9 @@
    "km": 41,
    "startBattery": 56,
    "endBattery": 49,
-   "energyKwh": null
+   "energyKwh": null,
+   "from": "Thuis",
+   "to": "Mechelen"
   },
   {
    "at": 1765476000000,
@@ -68,7 +78,9 @@
    "km": 118,
    "startBattery": 88,
    "endBattery": 66,
-   "energyKwh": null
+   "energyKwh": null,
+   "from": "Thuis",
+   "to": "Brussel"
   },
   {
    "at": 1765628400000,
@@ -76,7 +88,9 @@
    "km": 27,
    "startBattery": 66,
    "endBattery": 61,
-   "energyKwh": null
+   "energyKwh": null,
+   "from": "Thuis",
+   "to": "Turnhout"
   },
   {
    "at": 1765791900000,
@@ -84,7 +98,9 @@
    "km": 32,
    "startBattery": 61,
    "endBattery": 55,
-   "energyKwh": null
+   "energyKwh": null,
+   "from": "Thuis",
+   "to": "Geel"
   },
   {
    "at": 1766056200000,
@@ -92,7 +108,9 @@
    "km": 74,
    "startBattery": 92,
    "endBattery": 79,
-   "energyKwh": null
+   "energyKwh": null,
+   "from": "Thuis",
+   "to": "Leuven"
   },
   {
    "at": 1766247900000,
@@ -100,7 +118,9 @@
    "km": 29,
    "startBattery": 79,
    "endBattery": 74,
-   "energyKwh": null
+   "energyKwh": null,
+   "from": "Geel",
+   "to": "Thuis"
   },
   {
    "at": 1766649600000,
@@ -108,7 +128,9 @@
    "km": 63,
    "startBattery": 90,
    "endBattery": 79,
-   "energyKwh": null
+   "energyKwh": null,
+   "from": "Thuis",
+   "to": "Gent"
   },
   {
    "at": 1766863800000,
@@ -116,7 +138,9 @@
    "km": 46,
    "startBattery": 79,
    "endBattery": 71,
-   "energyKwh": null
+   "energyKwh": null,
+   "from": "Gent",
+   "to": "Thuis"
   }
  ]
 }

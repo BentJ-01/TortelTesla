@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { shortPlace } from '../public/js/tessie.js';
 import { splitCosts, settlement, canonicalDriver } from '../public/js/split.js';
 
 const charges = [{ at: 0, energyKwh: 50, cost: 20 }, { at: 100, energyKwh: 40, cost: 22 }];
@@ -49,4 +50,11 @@ test('profielnamen worden herkend', () => {
   assert.equal(canonicalDriver('Bent J.'), 'Bent');
   assert.equal(canonicalDriver('HANNAH'), 'Hannah');
   assert.equal(canonicalDriver('Gast'), null);
+});
+
+test('korte plaatsnaam uit adres of opgeslagen naam', () => {
+  assert.equal(shortPlace('Thuis', 'Kerkstraat 1, 2350 Vosselaar, België'), 'Thuis');
+  assert.equal(shortPlace(null, 'Kerkstraat 1, 2350 Vosselaar, België'), 'Vosselaar');
+  assert.equal(shortPlace(null, 'Rue X 5, Brussels'), 'Brussels');
+  assert.equal(shortPlace(null, null), null);
 });

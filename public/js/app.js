@@ -53,6 +53,12 @@ const check = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 
 const mii = (name) => `<img class="mii mii-${name.toLowerCase()}" src="avatars/${name.toLowerCase()}.svg" alt="" width="36" height="36">`;
 const pair = () => `<span class="mii-pair">${mii(OWNER)}${mii(PARTNER)}</span>`;
 const face = (name) => (name === SHARED ? pair() : mii(name));
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const route = (x) => {
+  if (!x.from && !x.to) return '';
+  const txt = x.from && x.to && x.from !== x.to ? `${esc(x.from)} → ${esc(x.to)}` : `${esc(x.from || x.to)} (rondrit)`;
+  return `<div class="route">${txt}</div>`;
+};
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 
 function render() {
@@ -105,7 +111,7 @@ function render() {
     const note = open ? 'Wie reed? Kies hieronder.' : x.overridden ? 'Aangepast door jou' : x.detected ? 'Automatisch herkend' : '';
     const radios = [OWNER, SHARED, PARTNER].map((n) => `<input type="radio" name="d${x.at}" id="d${x.at}-${n}" value="${n}"${x.driver === n ? ' checked' : ''}><label for="d${x.at}-${n}">${face(n)}<span class="sr">${n}</span></label>`).join('');
     return `<li class="trip${open ? ' open' : ''}" data-at="${x.at}">
-      <div class="trip-main"><div><div class="when">${dtf.format(x.at)}</div><div class="meta num">${nr(x.km, 0)} km · ${nr(x.kwh)} kWh · ${eur(x.price)}/kWh</div></div><div class="cost num">${eur(x.cost)}</div></div>
+      <div class="trip-main"><div><div class="when">${dtf.format(x.at)}</div><div class="meta num">${nr(x.km, 0)} km · ${nr(x.kwh)} kWh · ${eur(x.price)}/kWh</div>${route(x)}</div><div class="cost num">${eur(x.cost)}</div></div>
       <div class="seg" role="radiogroup" aria-label="Bestuurder voor de rit van ${dtf.format(x.at)}">${radios}</div>${note ? `<div class="note">${note}</div>` : ''}</li>`;
   });
   $('tripsWrap').innerHTML = `<div class="section-head"><h2>Ritten</h2><span>${r.rows.length} deze maand</span></div>` +

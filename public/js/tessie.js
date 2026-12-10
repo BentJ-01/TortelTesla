@@ -23,6 +23,18 @@ async function get(path, params, token) {
 
 const ts = (s) => (typeof s === 'number' ? s * 1000 : Date.parse(s));
 
+/** Korte plaatsnaam: opgeslagen naam (bv. "Thuis") of anders de gemeente uit het adres. */
+export function shortPlace(saved, address) {
+  if (saved) return String(saved).trim();
+  if (!address) return null;
+  const parts = String(address).split(',').map((x) => x.trim()).filter(Boolean);
+  for (const part of parts) {
+    const m = part.match(/^\d{4}\s*[A-Z]{0,2}\s+(.+)$/i) || part.match(/^[A-Z]{1,2}-?\d{4,5}\s+(.+)$/i);
+    if (m) return m[1];
+  }
+  return parts.length > 1 ? parts[1] : parts[0];
+}
+
 export function normalizeDrive(d) {
   return {
     at: ts(d.started_at),
@@ -31,6 +43,8 @@ export function normalizeDrive(d) {
     startBattery: d.starting_battery,
     endBattery: d.ending_battery,
     energyKwh: d.energy_used ?? null,
+    from: shortPlace(d.starting_saved_location, d.starting_location), // TODO: veldnamen verifiëren met echte data
+    to: shortPlace(d.ending_saved_location, d.ending_location),
   };
 }
 
