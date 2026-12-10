@@ -7,8 +7,8 @@
   --on-ink: #ffffff;
   --muted: #74747b;
   --line: #ebebed;
-  --bar-a: #0b0b0c;
-  --bar-b: #c6c6cb;
+  --blue: #2f6bff; --pink: #ff4f8b; --violet: #8b5cf6; --mint: #12c99b; --sun: #ffb81f;
+  --glow-a: rgba(47, 107, 255, .16); --glow-b: rgba(18, 201, 155, .16); --glow-c: rgba(255, 79, 139, .12);
   --good: #0a8a52;
   --warn: #9a5800;
   --warn-bg: #fff1d6;
@@ -19,13 +19,17 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #000000; --surface: #121214; --ink: #ffffff; --on-ink: #000000; --muted: #8e8e95; --line: #202024;
-    --bar-a: #ffffff; --bar-b: #4b4b52; --good: #3ddc8a; --warn: #ffb340; --warn-bg: #2d2109;
+    --blue: #6c93ff; --pink: #ff7aa8; --violet: #a78bfa; --mint: #3de0b4; --sun: #ffc94d;
+    --glow-a: rgba(80, 120, 255, .28); --glow-b: rgba(30, 220, 170, .2); --glow-c: rgba(255, 90, 150, .2);
+    --good: #3ddc8a; --warn: #ffb340; --warn-bg: #2d2109;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #000000; --surface: #121214; --ink: #ffffff; --on-ink: #000000; --muted: #8e8e95; --line: #202024;
-  --bar-a: #ffffff; --bar-b: #4b4b52; --good: #3ddc8a; --warn: #ffb340; --warn-bg: #2d2109;
+  --blue: #6c93ff; --pink: #ff7aa8; --violet: #a78bfa; --mint: #3de0b4; --sun: #ffc94d;
+  --glow-a: rgba(80, 120, 255, .28); --glow-b: rgba(30, 220, 170, .2); --glow-c: rgba(255, 90, 150, .2);
+  --good: #3ddc8a; --warn: #ffb340; --warn-bg: #2d2109;
   color-scheme: dark;
 }
 
@@ -91,8 +95,8 @@ button { cursor: pointer; }
 /* Verdeling */
 .bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; gap: 3px; background: var(--surface); }
 .bar i { display: block; min-width: 0; transition: flex-grow .5s var(--ease); }
-.s-bent { background: var(--bar-a); } .s-hannah { background: var(--bar-b); }
-.s-samen { background: repeating-linear-gradient(135deg, var(--bar-a) 0 5px, var(--bar-b) 5px 10px); }
+.s-bent { background: var(--blue); } .s-hannah { background: var(--pink); }
+.s-samen { background: repeating-linear-gradient(135deg, var(--blue) 0 5px, var(--pink) 5px 10px); }
 .legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
 .legend > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .legend .mii { --s: 32px; margin-bottom: 6px; }
@@ -175,3 +179,24 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Frisse accenten: kleur per persoon, mint voor gratis/afgerekend, zachte gloed achter het bedrag */
+.hero { position: relative; isolation: isolate; }
+.hero::before { content: ""; position: absolute; z-index: -1; left: -20px; right: -20px; top: -24px; height: 300px; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 60%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 60%, transparent);
+  background: radial-gradient(60% 70% at 18% 48%, var(--glow-a), transparent 72%), radial-gradient(50% 60% at 78% 34%, var(--glow-b), transparent 72%), radial-gradient(40% 50% at 96% 70%, var(--glow-c), transparent 72%); }
+.legend > div::before { content: ""; width: 22px; height: 4px; border-radius: 4px; margin-bottom: 10px; background: var(--blue); }
+.legend > div:nth-child(2)::before { background: repeating-linear-gradient(135deg, var(--blue) 0 4px, var(--pink) 4px 8px); }
+.legend > div:nth-child(3)::before { background: var(--pink); }
+.legend .mii { margin-bottom: 6px; }
+.pick input[value="Bent"]:checked + label { box-shadow: inset 0 0 0 2px var(--blue); background: color-mix(in srgb, var(--blue) 10%, var(--bg)); }
+.pick input[value="Hannah"]:checked + label { box-shadow: inset 0 0 0 2px var(--pink); background: color-mix(in srgb, var(--pink) 10%, var(--bg)); }
+.pick input[value="Samen"]:checked + label { box-shadow: inset 0 0 0 2px var(--violet); background: color-mix(in srgb, var(--violet) 10%, var(--bg)); }
+.free input:checked + i { background: var(--mint); }
+.cta.done { background: color-mix(in srgb, var(--mint) 18%, var(--bg)); }
+.cta.done svg { stroke: var(--mint); }
+.pill { background: color-mix(in srgb, var(--blue) 12%, var(--bg)); color: var(--blue); }
+.trip-row .who .mii { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ring, transparent); }
+.trip[data-who="Bent"] { --ring: var(--blue); } .trip[data-who="Hannah"] { --ring: var(--pink); } .trip[data-who="Samen"] { --ring: var(--violet); }
+.tag.warn { background: color-mix(in srgb, var(--sun) 22%, var(--bg)); }
+.theme input:checked + label { background: var(--ink); }
