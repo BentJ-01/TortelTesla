@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Bent">
+  <defs><clipPath id="c"><circle cx="50" cy="50" r="50"/></clipPath></defs>
+  <g clip-path="url(#c)">
+    <rect width="100" height="100" fill="#c3d3ff"/>
+    <!-- shirt -->
+    <path d="M6 100 C8 78 28 73 50 73 C72 73 92 78 94 100Z" fill="#b5392f"/>
+    <path d="M40 73 C44 80 56 80 60 73" fill="none" stroke="#8f2a22" stroke-width="2"/>
+    <!-- nek -->
+    <rect x="42" y="60" width="16" height="16" rx="6" fill="#e8bd9d"/>
+    <!-- haar achter: halflang, golvend -->
+    <path d="M22 48 C15 28 30 9 52 10 C74 10 85 28 78 48 C79 52 78 55 79 58 C73 56 70 52 70 46 L30 46 C30 52 27 56 21 58 C22 55 21 52 22 48Z" fill="#c79b5d"/>
+    <!-- oren -->
+    <ellipse cx="29.5" cy="51" rx="3" ry="4.5" fill="#f1c8aa"/><ellipse cx="70.5" cy="51" rx="3" ry="4.5" fill="#f1c8aa"/>
+    <!-- hoofd -->
+    <ellipse cx="50" cy="47" rx="20" ry="24" fill="#f4cfb2"/>
+    <!-- haar voor: volume omhoog, naar achteren geveegd -->
+    <path d="M28 44 C24 24 38 10 56 13 C72 15 78 30 72 44 C70 35 63 29 52 28 C42 28 33 34 28 44Z" fill="#d6a966"/>
+    <path d="M34 28 C42 20 54 19 64 24 M40 24 C46 21 54 22 58 25" fill="none" stroke="#b78a4c" stroke-width="1.6" stroke-linecap="round"/>
+    <!-- wenkbrauwen -->
+    <path d="M35 42 Q40 39 45 41 M55 40 Q60 37.5 65 40.5" fill="none" stroke="#a37c45" stroke-width="2.4" stroke-linecap="round"/>
+    <!-- ogen -->
+    <ellipse cx="40" cy="48" rx="2.6" ry="3" fill="#4a3826"/><ellipse cx="60" cy="48" rx="2.6" ry="3" fill="#4a3826"/>
+    <circle cx="41" cy="46.9" r=".9" fill="#fff"/><circle cx="61" cy="46.9" r=".9" fill="#fff"/>
+    <!-- neus -->
+    <path d="M48 52 Q50 56.5 53 55.5" fill="none" stroke="#d3a085" stroke-width="1.6" stroke-linecap="round"/>
+    <ellipse cx="34" cy="56" rx="4" ry="2.5" fill="#ee9a8a" opacity=".3"/><ellipse cx="66" cy="56" rx="4" ry="2.5" fill="#ee9a8a" opacity=".3"/>
+    <!-- scheve glimlach -->
+    <path d="M41.5 61.5 Q50 66.5 59.5 60" fill="none" stroke="#a3584f" stroke-width="2" stroke-linecap="round"/>
+    <path d="M60.5 59 L62 57.8" stroke="#d3a085" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -50,6 +50,9 @@ async function load() {
 }
 
 const check = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const mii = (name) => `<img class="mii mii-${name.toLowerCase()}" src="avatars/${name.toLowerCase()}.svg" alt="" width="36" height="36">`;
+const pair = () => `<span class="mii-pair">${mii(OWNER)}${mii(PARTNER)}</span>`;
+const face = (name) => (name === SHARED ? pair() : mii(name));
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 
 function render() {
@@ -74,10 +77,9 @@ function render() {
   // Hero
   $('hero').className = 'hero' + (done ? ' done' : '');
   $('hero').innerHTML = `
-    <div class="flow"><span class="av hannah">H</span>${arrow}<span class="av bent">B</span>
-      <span>${st.amount < 0.005 ? 'Alles is gelijk' : `${PARTNER} betaalt ${OWNER}`}</span></div>
+    <div class="flow">${mii(PARTNER)}${st.amount < 0.005 ? '<span class="eq">=</span>' : arrow}${mii(OWNER)}<span class="sr">${st.amount < 0.005 ? 'Alles is gelijk' : `${PARTNER} betaalt ${OWNER}`}</span></div>
     <div class="amount num">${eur(st.amount)}</div>
-    <p>Haar ritten ${eur(own(PARTNER))} + de helft van samen ${eur(own(SHARED) / 2)}</p>
+    <p><span class="inl">${mii(PARTNER)} ${eur(own(PARTNER))}</span> + <span class="inl">½ ${pair()} ${eur(own(SHARED) / 2)}</span></p>
     ${r.unassigned ? `<p class="stale">${r.unassigned} ${r.unassigned === 1 ? 'rit wacht' : 'ritten wachten'} op een bestuurder (${eur(r.unassignedCost)} nog niet meegeteld)</p>` : ''}
     ${stale ? `<p class="stale">Het bedrag is gewijzigd sinds je afrekende (${eur(done.amount)}).</p>` : ''}
     <button class="settle" id="settle">${done ? `${check}Afgerekend · Ongedaan maken` : 'Markeer als afgerekend'}</button>`;
@@ -87,13 +89,13 @@ function render() {
   // Verdeling
   const sum = own(OWNER) + own(SHARED) + own(PARTNER);
   const grow = (n) => (sum > 0 ? own(n) / sum : 0);
-  const leg = (cls, name, t, dot) => `<div><span class="who"><span class="dot ${dot}"></span>${name}</span><b class="num">${eur(t.cost)}</b><small class="num">${nr(t.km, 0)} km · ${nr(t.kwh)} kWh</small></div>`;
+  const leg = (cls, name, t) => `<div><span class="who">${face(name)}<span class="sr">${name}</span></span><b class="num">${eur(t.cost)}</b><small class="num">${nr(t.km, 0)} km<br>${nr(t.kwh)} kWh</small></div>`;
   const avg = r.rows.reduce((s, x) => s + x.kwh, 0);
   $('split').innerHTML = `
     <h2>Verdeling van de maand</h2>
     <div class="bar" role="img" aria-label="Verdeling: ${OWNER} ${eur(own(OWNER))}, samen ${eur(own(SHARED))}, ${PARTNER} ${eur(own(PARTNER))}">
       <i class="seg-bent" style="flex-grow:${grow(OWNER)}"></i><i class="seg-samen" style="flex-grow:${grow(SHARED)}"></i><i class="seg-hannah" style="flex-grow:${grow(PARTNER)}"></i></div>
-    <div class="legend">${leg('', OWNER, r.totals[OWNER], 'seg-bent')}${leg('', 'Samen', r.totals[SHARED], 'seg-samen')}${leg('', PARTNER, r.totals[PARTNER], 'seg-hannah')}</div>
+    <div class="legend">${leg('', OWNER, r.totals[OWNER])}${leg('', SHARED, r.totals[SHARED])}${leg('', PARTNER, r.totals[PARTNER])}</div>
     <div class="facts num"><span>Geladen: ${eur(r.actual)}</span><span>Verbruikt: ${nr(avg)} kWh</span><span>${r.rows.length} ritten</span></div>`;
 
   // Ritten
@@ -101,7 +103,7 @@ function render() {
   const trips = r.rows.slice().reverse().sort((a, b) => Number(!b.driver) - Number(!a.driver)).map((x) => {
     const open = !x.driver;
     const note = open ? 'Wie reed? Kies hieronder.' : x.overridden ? 'Aangepast door jou' : x.detected ? 'Automatisch herkend' : '';
-    const radios = [OWNER, SHARED, PARTNER].map((n) => `<input type="radio" name="d${x.at}" id="d${x.at}-${n}" value="${n}"${x.driver === n ? ' checked' : ''}><label for="d${x.at}-${n}">${n}</label>`).join('');
+    const radios = [OWNER, SHARED, PARTNER].map((n) => `<input type="radio" name="d${x.at}" id="d${x.at}-${n}" value="${n}"${x.driver === n ? ' checked' : ''}><label for="d${x.at}-${n}">${face(n)}<span class="sr">${n}</span></label>`).join('');
     return `<li class="trip${open ? ' open' : ''}" data-at="${x.at}">
       <div class="trip-main"><div><div class="when">${dtf.format(x.at)}</div><div class="meta num">${nr(x.km, 0)} km · ${nr(x.kwh)} kWh · ${eur(x.price)}/kWh</div></div><div class="cost num">${eur(x.cost)}</div></div>
       <div class="seg" role="radiogroup" aria-label="Bestuurder voor de rit van ${dtf.format(x.at)}">${radios}</div>${note ? `<div class="note">${note}</div>` : ''}</li>`;
