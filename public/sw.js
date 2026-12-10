@@ -1,5 +1,5 @@
-const CACHE = 'laadkosten-v10';
-const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'avatars/bent.svg', 'avatars/hannah.svg', 'app.css', 'js/app.js', 'js/split.js', 'js/tessie.js', 'sample.json'];
+const CACHE = 'laadkosten-v11';
+const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'avatars/bent.svg', 'avatars/hannah.webp', 'app.css', 'js/app.js', 'js/split.js', 'js/tessie.js', 'sample.json'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

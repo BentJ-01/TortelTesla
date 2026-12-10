@@ -63,7 +63,8 @@ async function load() {
   render();
 }
 
-const mii = (name) => `<img class="mii" src="avatars/${name.toLowerCase()}.svg" alt="" width="40" height="40">`;
+const AVATAR_FILE = { bent: 'bent.svg', hannah: 'hannah.webp' };
+const mii = (name) => `<img class="mii" src="avatars/${AVATAR_FILE[name.toLowerCase()]}" alt="" width="40" height="40">`;
 const pair = () => `<span class="mii-pair">${mii(OWNER)}${mii(PARTNER)}</span>`;
 const face = (name) => (name === SHARED ? pair() : mii(name));
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
