@@ -58,3 +58,15 @@ test('korte plaatsnaam uit adres of opgeslagen naam', () => {
   assert.equal(shortPlace(null, 'Rue X 5, Brussels'), 'Brussels');
   assert.equal(shortPlace(null, null), null);
 });
+
+test('gratis laadbeurt: ritten erna kosten niets en tellen niet mee als gefactureerd', () => {
+  const ch = [{ at: 0, energyKwh: 50, cost: 20 }, { at: 100, energyKwh: 30, cost: null }];
+  const dr = [d(10, 'Bent', 80, 60), d(110, 'Hannah', 60, 40)];
+  const r = splitCosts({ charges: ch, drives: dr }, { capacityKwh: 75, homePrice: 0.3, freeCharges: { 100: true } });
+  close(r.totals.Bent.cost, 6);
+  close(r.totals.Hannah.cost, 0);
+  assert.equal(r.rows[1].freePrice, true);
+  close(r.actual, 20); // gratis laadbeurt telt niet mee
+  const r2 = splitCosts({ charges: ch, drives: dr }, { capacityKwh: 75, homePrice: 0.3 });
+  close(r2.actual, 20 + 9);
+});

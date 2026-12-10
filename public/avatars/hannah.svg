@@ -1,34 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Hannah">
-  <defs><clipPath id="c"><circle cx="50" cy="50" r="50"/></clipPath></defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Hannah">
+  <defs><clipPath id="c"><circle cx="100" cy="100" r="100"/></clipPath></defs>
   <g clip-path="url(#c)">
-    <rect width="100" height="100" fill="#ffc9db"/>
+    <rect width="200" height="200" fill="#ffd3e1"/>
+    <!-- haar achter: schouderlang, golvend, lichtere puntjes -->
+    <path d="M42 92 C30 46 64 16 100 16 C136 16 170 46 158 92 C152 104 160 114 156 126 C152 138 164 148 160 158 C158 170 150 178 142 174 C134 168 134 154 130 142 L70 142 C66 154 66 168 58 174 C50 178 42 170 40 158 C36 148 48 138 44 126 C40 114 48 104 42 92Z" fill="#6a4934"/>
+    <path d="M40 158 C42 170 50 178 58 174 C62 172 64 168 65 164 C58 168 46 166 40 158Z M160 158 C158 170 150 178 142 174 C138 172 136 168 135 164 C142 168 154 166 160 158Z" fill="#a98059"/>
+    <path d="M47 106 C41 118 51 126 46 138 M153 106 C159 118 149 126 154 138" fill="none" stroke="#85603f" stroke-width="2.4" stroke-linecap="round"/>
     <!-- trui -->
-    <path d="M6 100 C8 78 28 72 50 72 C72 72 92 78 94 100Z" fill="#6d727b"/>
-    <path d="M38 72 C42 82 58 82 62 72 C58 76 42 76 38 72Z" fill="#5a5f67"/>
-    <!-- ketting -->
-    <path d="M40 73 Q50 90 60 73" fill="none" stroke="#d9b24a" stroke-width="1.2"/>
-    <!-- nek -->
-    <rect x="42" y="60" width="16" height="16" rx="6" fill="#ecc3a6"/>
-    <!-- haar achter: golvend, tot op de schouders -->
-    <path d="M22 46 C18 28 30 12 50 12 C70 12 82 28 78 46 C84 58 80 70 86 78 C74 84 66 76 62 66 L38 66 C34 76 26 84 14 78 C20 70 16 58 22 46Z" fill="#6b4a36"/>
-    <path d="M14 78 C22 80 28 76 31 70 C28 77 22 83 14 78Z M86 78 C78 80 72 76 69 70 C72 77 78 83 86 78Z" fill="#a47b58"/>
+    <path d="M6 200 C10 158 48 146 100 146 C152 146 190 158 194 200Z" fill="#70757d"/>
+    <path d="M70 150 C80 172 120 172 130 150 C122 156 78 156 70 150Z" fill="#585d65"/>
+    <g stroke="#666b73" stroke-width="1.6" opacity=".7"><path d="M40 170 L36 200M58 164 L56 200M142 164 L144 200M160 170 L164 200"/></g>
+    <!-- hals + ketting -->
+    <path d="M82 118 L82 152 C82 166 118 166 118 152 L118 118Z" fill="#eab99b"/>
+    <path d="M82 126 C92 142 108 142 118 126 L118 118 L82 118Z" fill="#d6a083" opacity=".65"/>
+    <path d="M78 152 Q100 186 122 152" fill="none" stroke="#d8b04c" stroke-width="1.8" stroke-linecap="round"/>
+    <!-- lokken voor de schouders -->
+    <path d="M52 128 C46 144 44 158 48 170 C54 174 62 168 64 156 C65 148 64 138 62 130Z" fill="#6a4934"/>
+    <path d="M148 128 C154 144 156 158 152 170 C146 174 138 168 136 156 C135 148 136 138 138 130Z" fill="#6a4934"/>
+    <path d="M48 170 C54 174 62 168 64 156 C58 164 52 166 48 162Z M152 170 C146 174 138 168 136 156 C142 164 148 166 152 162Z" fill="#a98059"/>
     <!-- oorringen -->
-    <circle cx="29" cy="58" r="3.4" fill="none" stroke="#dcae3c" stroke-width="1.6"/>
-    <circle cx="71" cy="58" r="3.4" fill="none" stroke="#dcae3c" stroke-width="1.6"/>
-    <!-- hoofd -->
-    <ellipse cx="50" cy="46" rx="21" ry="24" fill="#f8d7c1"/>
-    <!-- pony met zijscheiding -->
-    <path d="M28 44 C27 24 44 15 58 20 C70 24 74 34 72 46 C68 36 60 30 48 31 C38 32 31 38 28 44Z" fill="#6b4a36"/>
-    <path d="M40 24 C48 22 58 24 63 30" fill="none" stroke="#8a6448" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="60" cy="122" r="7" fill="none" stroke="#d9ab3a" stroke-width="2.6"/>
+    <circle cx="140" cy="122" r="7" fill="none" stroke="#d9ab3a" stroke-width="2.6"/>
+    <!-- gezicht -->
+    <path d="M63 92 C63 62 80 46 100 46 C120 46 137 62 137 92 C137 118 122 140 100 142 C78 140 63 118 63 92Z" fill="#f8d8c3"/>
+    <!-- haar voor: scheiding, golven langs het gezicht -->
+    <path d="M60 104 C50 64 68 28 102 28 C136 28 152 64 140 104 C138 88 132 72 122 64 C114 58 104 55 96 53 C86 58 74 66 70 80 C66 90 63 98 60 104Z" fill="#6a4934"/>
+    <path d="M96 53 C104 38 118 34 130 40 M96 53 C84 40 72 40 64 50 M70 80 C66 70 66 62 70 56" fill="none" stroke="#8b6548" stroke-width="2.2" stroke-linecap="round"/>
     <!-- wenkbrauwen -->
-    <path d="M35 41 Q40 38 45 40 M55 40 Q60 38 65 41" fill="none" stroke="#5a3d2c" stroke-width="2.2" stroke-linecap="round"/>
-    <!-- ogen -->
-    <ellipse cx="40" cy="47" rx="2.7" ry="3.3" fill="#3a2a22"/><ellipse cx="60" cy="47" rx="2.7" ry="3.3" fill="#3a2a22"/>
-    <circle cx="41" cy="45.8" r=".9" fill="#fff"/><circle cx="61" cy="45.8" r=".9" fill="#fff"/>
-    <!-- blosjes, neus -->
-    <ellipse cx="34" cy="55" rx="4.5" ry="2.8" fill="#f28fa5" opacity=".35"/><ellipse cx="66" cy="55" rx="4.5" ry="2.8" fill="#f28fa5" opacity=".35"/>
-    <path d="M48.5 51 Q50 55 52.5 54.5" fill="none" stroke="#d6a186" stroke-width="1.5" stroke-linecap="round"/>
-    <!-- brede lach -->
-    <path d="M39.5 58.5 Q50 70.5 60.5 58.5 Q50 61 39.5 58.5Z" fill="#fff" stroke="#8a4040" stroke-width="1.7" stroke-linejoin="round"/>
+    <path d="M74 78 Q85 70 97 75 M103 75 Q115 70 126 78" fill="none" stroke="#54392a" stroke-width="3.6" stroke-linecap="round"/>
+    <!-- ogen (lachend) -->
+    <g><ellipse cx="85" cy="89" rx="6.4" ry="5" fill="#fff"/><circle cx="85.4" cy="89.4" r="4.2" fill="#4a3326"/><circle cx="85.4" cy="89.4" r="2" fill="#1f1511"/><circle cx="87" cy="87.8" r="1.3" fill="#fff"/><path d="M78 88 Q85 80.5 92.6 88" fill="none" stroke="#3a2a22" stroke-width="2.2" stroke-linecap="round"/></g>
+    <g><ellipse cx="115" cy="89" rx="6.4" ry="5" fill="#fff"/><circle cx="115.4" cy="89.4" r="4.2" fill="#4a3326"/><circle cx="115.4" cy="89.4" r="2" fill="#1f1511"/><circle cx="117" cy="87.8" r="1.3" fill="#fff"/><path d="M107.4 88 Q115 80.5 122 88" fill="none" stroke="#3a2a22" stroke-width="2.2" stroke-linecap="round"/></g>
+    <!-- wangen, neus -->
+    <ellipse cx="75" cy="107" rx="8" ry="5" fill="#f19aa8" opacity=".35"/><ellipse cx="125" cy="107" rx="8" ry="5" fill="#f19aa8" opacity=".35"/>
+    <path d="M99 93 C98 100 96 104 97 107 Q100 109.5 104.5 107" fill="none" stroke="#d09a7d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- brede lach met tanden -->
+    <path d="M80 112 Q100 136 120 112 Q100 117 80 112Z" fill="#fff" stroke="#a84650" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M79 110 q-3 1.5 -3 5 M121 110 q3 1.5 3 5" fill="none" stroke="#d09a7d" stroke-width="1.8" stroke-linecap="round"/>
   </g>
 </svg>

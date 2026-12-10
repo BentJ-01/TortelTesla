@@ -1,4 +1,4 @@
-import { splitCosts, settlement, OWNER, PARTNER, SHARED, DEFAULT_CAPACITY_KWH } from './split.js';
+import { splitCosts, settlement, pricePerKwh, OWNER, PARTNER, SHARED, DEFAULT_CAPACITY_KWH } from './split.js';
 import { fetchMonth, fetchRaw } from './tessie.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,6 +16,7 @@ const current = { y: now.getUTCFullYear(), m: now.getUTCMonth() };
 let ym = { ...current };
 let cfg = store.get('cfg', { token: '', vin: '', cap: String(DEFAULT_CAPACITY_KWH), home: '' });
 let overrides = store.get('overrides', {}); // { [rit-starttijd]: 'Bent' | 'Hannah' | 'Samen' }
+let freeCharges = store.get('freeCharges', {}); // { [laadbeurt-starttijd]: true } = gratis, niet gefactureerd
 let settled = store.get('settled', {}); // { '2026-12': { amount, at } }
 let data = null;
 let error = null;
@@ -74,7 +75,7 @@ function render() {
 
   if (!data) { for (const id of ['hero', 'split', 'tripsWrap', 'chargesWrap']) $(id).innerHTML = ''; return; }
 
-  const r = splitCosts(data, { capacityKwh: Number(cfg.cap) || DEFAULT_CAPACITY_KWH, homePrice: cfg.home ? Number(cfg.home.replace(',', '.')) : null, overrides, range: range() });
+  const r = splitCosts(data, { capacityKwh: Number(cfg.cap) || DEFAULT_CAPACITY_KWH, homePrice: cfg.home ? Number(cfg.home.replace(',', '.')) : null, overrides, freeCharges, range: range() });
   const st = settlement(r);
   const done = settled[monthKey()];
   const own = (n) => r.totals[n].cost;
@@ -111,7 +112,7 @@ function render() {
     const note = open ? 'Wie reed? Kies hieronder.' : x.overridden ? 'Aangepast door jou' : x.detected ? 'Automatisch herkend' : '';
     const radios = [OWNER, SHARED, PARTNER].map((n) => `<input type="radio" name="d${x.at}" id="d${x.at}-${n}" value="${n}"${x.driver === n ? ' checked' : ''}><label for="d${x.at}-${n}">${face(n)}<span class="sr">${n}</span></label>`).join('');
     return `<li class="trip${open ? ' open' : ''}" data-at="${x.at}">
-      <div class="trip-main"><div><div class="when">${dtf.format(x.at)}</div><div class="meta num">${nr(x.km, 0)} km · ${nr(x.kwh)} kWh · ${eur(x.price)}/kWh</div>${route(x)}</div><div class="cost num">${eur(x.cost)}</div></div>
+      <div class="trip-main"><div><div class="when">${dtf.format(x.at)}</div><div class="meta num">${nr(x.km, 0)} km · ${nr(x.kwh)} kWh · ${x.freePrice ? 'gratis geladen' : `${eur(x.price)}/kWh`}</div>${route(x)}</div><div class="cost num">${eur(x.cost)}</div></div>
       <div class="seg" role="radiogroup" aria-label="Bestuurder voor de rit van ${dtf.format(x.at)}">${radios}</div>${note ? `<div class="note">${note}</div>` : ''}</li>`;
   });
   $('tripsWrap').innerHTML = `<div class="section-head"><h2>Ritten</h2><span>${r.rows.length} deze maand</span></div>` +
@@ -119,10 +120,16 @@ function render() {
 
   // Laadbeurten
   const cdtf = new Intl.DateTimeFormat('nl-BE', { weekday: 'short', day: 'numeric', month: 'short' });
-  $('chargesWrap').innerHTML = `<summary>Laadbeurten <span class="tag">${r.chargeRows.length}</span></summary><ul class="charges">${r.chargeRows.map((c) => {
+  const nFree = r.chargeRows.filter((c) => c.free).length;
+  $('chargesWrap').innerHTML = `<summary><span>Laadbeurten <span class="tag">${r.chargeRows.length}</span>${nFree ? ` <span class="tag good">${nFree} gratis</span>` : ''}</span></summary><ul class="charges">${r.chargeRows.map((c) => {
     const home = c.cost == null;
-    const price = c.price == null ? '<span class="tag warn">prijs ontbreekt</span>' : `${eur(c.price)}/kWh`;
-    return `<li><div>${cdtf.format(c.at)}${home ? '<span class="tag">thuis</span>' : ''}<small class="num">${nr(c.energyKwh)} kWh · ${price}</small></div><div class="right num"><b>${c.cost != null ? eur(c.cost) : c.price != null ? eur(c.price * c.energyKwh) : ''}</b></div></li>`;
+    const was = pricePerKwh(c, cfg.home ? Number(cfg.home.replace(',', '.')) : null); // prijs als hij gefactureerd wordt
+    const info = c.free ? 'Gratis, niet gefactureerd' : was == null ? '<span class="tag warn">prijs ontbreekt</span>' : `${eur(was)}/kWh`;
+    const total = c.free ? eur(0) : was != null ? eur(c.cost ?? was * c.energyKwh) : '';
+    return `<li data-at="${c.at}"><div class="charge-main"><div>${cdtf.format(c.at)}${home ? '<span class="tag">thuis</span>' : ''}<small class="num">${nr(c.energyKwh)} kWh · ${info}</small></div><div class="right num"><b>${total}</b></div></div>
+      <div class="seg two" role="radiogroup" aria-label="Facturatie van de laadbeurt van ${cdtf.format(c.at)}">
+        <input type="radio" name="c${c.at}" id="c${c.at}-billed" value="billed"${c.free ? '' : ' checked'}><label for="c${c.at}-billed">Gefactureerd</label>
+        <input type="radio" name="c${c.at}" id="c${c.at}-free" value="free"${c.free ? ' checked' : ''}><label for="c${c.at}-free">Gratis</label></div></li>`;
   }).join('') || '<li><small>Geen laadbeurten.</small></li>'}</ul>`;
 }
 
@@ -136,7 +143,7 @@ document.addEventListener('click', (e) => {
   if (t.id === 'settle') {
     const k = monthKey();
     if (settled[k]) delete settled[k];
-    else settled[k] = { amount: settlement(splitCosts(data, { capacityKwh: Number(cfg.cap) || DEFAULT_CAPACITY_KWH, homePrice: cfg.home ? Number(cfg.home.replace(',', '.')) : null, overrides, range: range() })).amount, at: Date.now() };
+    else settled[k] = { amount: settlement(splitCosts(data, { capacityKwh: Number(cfg.cap) || DEFAULT_CAPACITY_KWH, homePrice: cfg.home ? Number(cfg.home.replace(',', '.')) : null, overrides, freeCharges, range: range() })).amount, at: Date.now() };
     store.set('settled', settled); render();
   }
   if (t.id === 'settingsBtn' || t.dataset.open === 'settings') openSettings();
@@ -149,6 +156,14 @@ $('tripsWrap').addEventListener('change', (e) => {
   const row = splitCosts(data, { range: range() }).rows.find((x) => String(x.at) === at);
   if (e.target.value === row?.detected) delete overrides[at]; else overrides[at] = e.target.value;
   store.set('overrides', overrides); render();
+});
+
+$('chargesWrap').addEventListener('change', (e) => {
+  const li = e.target.closest('li[data-at]');
+  if (!li) return;
+  if (e.target.value === 'free') freeCharges[li.dataset.at] = true; else delete freeCharges[li.dataset.at];
+  store.set('freeCharges', freeCharges); render();
+  $('chargesWrap').open = true;
 });
 
 // Instellingen

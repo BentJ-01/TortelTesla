@@ -36,10 +36,13 @@ const blank = () => ({ km: 0, kwh: 0, cost: 0, drives: 0 });
  * @param {{capacityKwh?: number, homePrice?: number|null, overrides?: Record<string,string>, range?: {from:number,to:number}}} opts
  */
 export function splitCosts({ charges, drives }, opts = {}) {
-  const { capacityKwh = DEFAULT_CAPACITY_KWH, homePrice = null, overrides = {}, range = null } = opts;
+  const { capacityKwh = DEFAULT_CAPACITY_KWH, homePrice = null, overrides = {}, freeCharges = {}, range = null } = opts;
 
   const chargeRows = charges
-    .map((c) => ({ ...c, price: pricePerKwh(c, homePrice) }))
+    .map((c) => {
+      const free = Boolean(freeCharges[c.at]); // gratis (bv. bij de ouders): niet gefactureerd
+      return { ...c, free, price: free ? 0 : pricePerKwh(c, homePrice) };
+    })
     .sort((a, b) => a.at - b.at);
   const priced = chargeRows.filter((c) => c.price != null);
 
@@ -54,7 +57,7 @@ export function splitCosts({ charges, drives }, opts = {}) {
     const driver = overrides[d.at] ?? detected;
     const t = totals[driver ?? 'Onbekend'];
     t.km += d.km ?? 0; t.kwh += kwh; t.cost += cost; t.drives += 1;
-    rows.push({ at: d.at, driver, detected, overridden: overrides[d.at] != null, km: d.km ?? 0, kwh, price, cost, from: d.from ?? null, to: d.to ?? null });
+    rows.push({ at: d.at, driver, detected, overridden: overrides[d.at] != null, km: d.km ?? 0, kwh, price, cost, freePrice: prev?.free ?? false, from: d.from ?? null, to: d.to ?? null });
   }
 
   const perPerson = {
@@ -62,7 +65,7 @@ export function splitCosts({ charges, drives }, opts = {}) {
     [PARTNER]: totals[PARTNER].cost + totals[SHARED].cost / 2,
   };
   const monthCharges = chargeRows.filter((c) => inRange(c.at, range));
-  const actual = monthCharges.reduce((s, c) => s + (c.cost ?? c.energyKwh * (homePrice ?? 0)), 0);
+  const actual = monthCharges.reduce((s, c) => s + (c.free ? 0 : (c.cost ?? c.energyKwh * (homePrice ?? 0))), 0); // alleen gefactureerd
   return {
     rows, totals, perPerson,
     allocated: perPerson[OWNER] + perPerson[PARTNER],
