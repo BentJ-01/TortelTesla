@@ -2,31 +2,31 @@
   <defs><clipPath id="c"><circle cx="100" cy="100" r="100"/></clipPath></defs>
   <g clip-path="url(#c)">
     <rect width="200" height="200" fill="#c9d8ff"/>
-    <!-- haar achter: halflang, golvend, over de oren -->
-    <path d="M46 100 C30 54 60 8 100 10 C112 4 126 8 134 14 C158 24 172 60 154 100 C154 105 152 108 148 108 C145 104 144 100 144 94 L56 94 C56 100 55 104 52 108 C48 108 46 105 46 100Z" fill="#b5864a"/>
-    <!-- shirt -->
+    <!-- haar achter: tot net over de oren, onderaan licht uitkrullend -->
+    <path d="M56 106 C40 64 62 18 102 18 C142 18 162 64 144 106 C148 110 152 116 150 122 C142 122 138 114 136 106 L64 106 C62 114 58 122 50 122 C48 116 52 110 56 106Z" fill="#a67a4c"/>
+    <!-- shirt + hals -->
     <path d="M6 200 C10 160 48 148 100 148 C152 148 190 160 194 200Z" fill="#b3382f"/>
-    <path d="M74 150 C82 172 118 172 126 150" fill="none" stroke="#8a2a22" stroke-width="6" stroke-linecap="round"/>
-    <!-- hals -->
-    <path d="M80 118 L80 152 C80 166 120 166 120 152 L120 118Z" fill="#e9b998"/>
-    <path d="M80 128 C90 144 110 144 120 128 L120 118 L80 118Z" fill="#d49f80" opacity=".6"/>
+    <path d="M80 118 L80 154 C80 168 120 168 120 154 L120 118Z" fill="#e9b998"/>
+    <path d="M80 128 C90 146 110 146 120 128 L120 118 L80 118Z" fill="#d49f80" opacity=".6"/>
+    <path d="M72 152 C82 174 118 174 128 152" fill="none" stroke="#8a2a22" stroke-width="6" stroke-linecap="round"/>
     <!-- oren -->
-    <ellipse cx="64" cy="102" rx="5" ry="9" fill="#efc2a3"/><ellipse cx="136" cy="102" rx="5" ry="9" fill="#efc2a3"/>
-    <!-- gezicht: smaller, uitgesproken kaaklijn -->
-    <path d="M66 92 C66 62 82 46 100 46 C118 46 134 62 134 92 C134 112 128 130 116 138 C108 144 92 144 84 138 C72 130 66 112 66 92Z" fill="#f3cfb3"/>
-    <!-- haar voor: omhoog en naar achteren geveegd -->
-    <path d="M60 102 C44 58 66 16 104 16 C144 16 162 58 140 102 C140 86 134 68 122 58 C112 50 100 47 90 50 C74 54 64 76 60 102Z" fill="#cf9f5e"/>
-    <path d="M70 52 C82 30 108 24 130 38 M84 46 C96 36 112 36 122 44 M64 78 C64 66 68 58 74 52" fill="none" stroke="#a97a40" stroke-width="2.6" stroke-linecap="round"/>
-    <path d="M96 30 C108 26 120 30 126 38" fill="none" stroke="#e9c58a" stroke-width="2.4" stroke-linecap="round"/>
+    <ellipse cx="66" cy="102" rx="5" ry="9" fill="#efc2a3"/><ellipse cx="134" cy="102" rx="5" ry="9" fill="#efc2a3"/>
+    <!-- gezicht: langer, smalle kin -->
+    <path d="M68 90 C68 62 82 48 100 48 C118 48 132 62 132 90 C132 110 128 128 117 138 C110 144 90 144 83 138 C72 128 68 110 68 90Z" fill="#f3cfb3"/>
     <!-- wenkbrauwen -->
-    <path d="M73 78 Q85 71 97 75 M103 74 Q116 68 128 74" fill="none" stroke="#8d6a3c" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="M75 80 Q86 74 97 77 M103 77 Q114 74 125 80" fill="none" stroke="#85623a" stroke-width="4" stroke-linecap="round"/>
     <!-- ogen -->
-    <g><ellipse cx="85" cy="90" rx="6" ry="4.6" fill="#fff"/><circle cx="85.4" cy="90.2" r="3.9" fill="#5a4228"/><circle cx="85.4" cy="90.2" r="1.9" fill="#1f1511"/><circle cx="86.8" cy="88.9" r="1.2" fill="#fff"/><path d="M78.4 89 Q85 83 92.2 89.4" fill="none" stroke="#4a3826" stroke-width="2.2" stroke-linecap="round"/></g>
-    <g><ellipse cx="115" cy="89" rx="6" ry="4.6" fill="#fff"/><circle cx="115.4" cy="89.2" r="3.9" fill="#5a4228"/><circle cx="115.4" cy="89.2" r="1.9" fill="#1f1511"/><circle cx="116.8" cy="87.9" r="1.2" fill="#fff"/><path d="M108 88.4 Q115 82 121.8 88.2" fill="none" stroke="#4a3826" stroke-width="2.2" stroke-linecap="round"/></g>
+    <g><ellipse cx="86" cy="92" rx="6" ry="4.6" fill="#fff"/><circle cx="86.4" cy="92.2" r="3.9" fill="#5b4326"/><circle cx="86.4" cy="92.2" r="1.9" fill="#1f1511"/><circle cx="87.8" cy="90.9" r="1.2" fill="#fff"/><path d="M79.4 91 Q86 85 93.2 91.4" fill="none" stroke="#4a3826" stroke-width="2.2" stroke-linecap="round"/></g>
+    <g><ellipse cx="114" cy="92" rx="6" ry="4.6" fill="#fff"/><circle cx="114.4" cy="92.2" r="3.9" fill="#5b4326"/><circle cx="114.4" cy="92.2" r="1.9" fill="#1f1511"/><circle cx="115.8" cy="90.9" r="1.2" fill="#fff"/><path d="M107 91.4 Q114 85 120.8 91" fill="none" stroke="#4a3826" stroke-width="2.2" stroke-linecap="round"/></g>
     <!-- neus -->
-    <path d="M99 90 C98 101 95 107 95 111 Q100 114.5 106.5 110" fill="none" stroke="#cf9a7c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-    <ellipse cx="76" cy="108" rx="7" ry="4.5" fill="#ee9a8a" opacity=".28"/><ellipse cx="124" cy="108" rx="7" ry="4.5" fill="#ee9a8a" opacity=".28"/>
+    <path d="M99 94 C98 104 95 110 95 114 Q100 117.5 106.5 113" fill="none" stroke="#cf9a7c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <ellipse cx="77" cy="110" rx="6" ry="4" fill="#ee9a8a" opacity=".25"/><ellipse cx="123" cy="110" rx="6" ry="4" fill="#ee9a8a" opacity=".25"/>
     <!-- scheve glimlach -->
-    <path d="M86 121 Q99 128 113 120 Q117 118 119 113" fill="none" stroke="#a25a4f" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M87 124 Q99 131 113 123 Q117 121 119 116" fill="none" stroke="#a25a4f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- haar voor: hoog opgeborsteld en naar achteren geveegd, open voorhoofd -->
+    <path d="M62 100 C46 60 64 12 104 12 C144 12 160 60 140 100 C140 86 136 74 130 66 C122 56 110 52 98 53 C84 55 74 64 70 78 C68 86 64 94 62 100Z" fill="#b98d57"/>
+    <path d="M68 58 C80 28 112 22 136 40 C124 36 106 38 94 46 C84 51 74 56 68 64Z" fill="#d1a869"/>
+    <path d="M98 53 C112 46 128 50 134 64 C124 58 110 56 98 60Z" fill="#9a6f42"/>
+    <path d="M80 36 C92 28 108 28 120 34" fill="none" stroke="#e3c58f" stroke-width="2.4" stroke-linecap="round"/>
   </g>
 </svg>
