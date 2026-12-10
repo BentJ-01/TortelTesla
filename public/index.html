@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tesla laadkosten</title>
+<style>
+body{font:16px system-ui;max-width:640px;margin:1rem auto;padding:0 1rem}
+table{width:100%;border-collapse:collapse}td,th{padding:.4rem;border-bottom:1px solid #ddd;text-align:right}
+td:first-child,th:first-child{text-align:left}.demo{background:#fff3cd;padding:.5rem;border-radius:6px}
+</style></head><body>
+<h1>Laadkosten</h1>
+<input type="month" id="m">
+<div id="out"></div>
+<script>
+const m=document.getElementById('m'),out=document.getElementById('out'),eur=x=>'€ '+x.toFixed(2);
+m.value=new Date().toISOString().slice(0,7);
+async function load(){
+  const r=await (await fetch('/api/report?month='+m.value)).json();
+  out.innerHTML=(r.demo?'<p class="demo">Demo-data (geen Tessie-token ingesteld)</p>':'')+
+  '<table><tr><th>Bestuurder</th><th>km</th><th>kWh</th><th>Kosten</th></tr>'+
+  r.totals.map(t=>`<tr><td>${t.driver}</td><td>${t.km.toFixed(0)}</td><td>${t.kwh.toFixed(1)}</td><td>${eur(t.cost)}</td></tr>`).join('')+'</table>'+
+  '<h3>Af te rekenen</h3>'+(r.settlement.map(s=>`<p>${s.from} → ${s.to}: <b>${eur(s.amount)}</b></p>`).join('')||'<p>Niets.</p>')+
+  `<small>Toegewezen ${eur(r.allocated)} van ${eur(r.actual)} werkelijk geladen.</small>`;
+}
+m.onchange=load;load();
+</script></body></html>

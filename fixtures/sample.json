@@ -1,0 +1,11 @@
+{
+  "charges": [
+    { "at": 1764547200000, "energyKwh": 50, "cost": 20 },
+    { "at": 1765152000000, "energyKwh": 40, "cost": 22 }
+  ],
+  "drives": [
+    { "at": 1764633600000, "driver": "Bent", "km": 120, "startBattery": 80, "endBattery": 60, "energyKwh": null },
+    { "at": 1764720000000, "driver": "Partner", "km": 40, "startBattery": 60, "endBattery": 54, "energyKwh": null },
+    { "at": 1765238400000, "driver": "Partner", "km": 80, "startBattery": 90, "endBattery": 75, "energyKwh": null }
+  ]
+}
