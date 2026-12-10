@@ -1,4 +1,4 @@
-const CACHE = 'laadkosten-v7';
+const CACHE = 'laadkosten-v8';
 const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'avatars/bent.svg', 'avatars/hannah.svg', 'app.css', 'js/app.js', 'js/split.js', 'js/tessie.js', 'sample.json'];
 
 self.addEventListener('install', (e) => {
