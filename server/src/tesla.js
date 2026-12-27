@@ -1,7 +1,9 @@
-// Tesla Fleet API (Europa). Alleen uitlezen; deze server stuurt nooit commando's naar de auto.
+// Tesla Fleet API. Alleen uitlezen; deze server stuurt nooit commando's naar de auto.
 import PLACES from './places.js';
 
-const API = 'https://fleet-api.prd.eu.vn.cloud.tesla.com';
+// Elk Tesla-account hoort bij één regio; een andere regio antwoordt met fout 421.
+export const EU = 'https://fleet-api.prd.eu.vn.cloud.tesla.com';
+const NA = 'https://fleet-api.prd.na.vn.cloud.tesla.com';
 const TOKEN_URL = 'https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token';
 const AUTHORIZE_URL = 'https://auth.tesla.com/oauth2/v3/authorize';
 // Voor de laadhistoriek vraagt Tesla vehicle_charging_cmds.
@@ -27,38 +29,46 @@ async function call(what, url, init, showReason = false) {
 const token = (body) => call('Aanmelden', TOKEN_URL, {
   method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body),
 }, true);
-const get = (what, path, access) => call(what, API + path, { headers: { authorization: `Bearer ${access}` } });
+const get = (base, what, path, access) => call(what, base + path, { headers: { authorization: `Bearer ${access}` } });
 
 export function authorizeUrl(env, redirect, state) {
   const u = new URL(AUTHORIZE_URL);
   u.search = new URLSearchParams({ response_type: 'code', client_id: env.TESLA_CLIENT_ID, redirect_uri: redirect, scope: SCOPES, state, locale: 'nl-BE' });
   return u.href;
 }
-export const exchangeCode = (env, code, redirect) => token({
-  grant_type: 'authorization_code', client_id: env.TESLA_CLIENT_ID, client_secret: env.TESLA_CLIENT_SECRET, code, redirect_uri: redirect, audience: API,
+export const exchangeCode = (env, base, code, redirect) => token({
+  grant_type: 'authorization_code', client_id: env.TESLA_CLIENT_ID, client_secret: env.TESLA_CLIENT_SECRET, code, redirect_uri: redirect, audience: base,
 });
 export const refresh = (env, refreshToken) => token({ grant_type: 'refresh_token', client_id: env.TESLA_CLIENT_ID, refresh_token: refreshToken });
 
 /** Eenmalig: maak het domein van deze server bekend bij Tesla. */
-export async function registerDomain(env, domain) {
-  const t = await token({ grant_type: 'client_credentials', client_id: env.TESLA_CLIENT_ID, client_secret: env.TESLA_CLIENT_SECRET, scope: SCOPES, audience: API });
-  await call('Domein registreren', `${API}/api/1/partner_accounts`, {
+export async function registerDomain(env, base, domain) {
+  const t = await token({ grant_type: 'client_credentials', client_id: env.TESLA_CLIENT_ID, client_secret: env.TESLA_CLIENT_SECRET, scope: SCOPES, audience: base });
+  await call('Domein registreren', `${base}/api/1/partner_accounts`, {
     method: 'POST', headers: { authorization: `Bearer ${t.access_token}`, 'content-type': 'application/json' }, body: JSON.stringify({ domain }),
   }, true);
 }
 
-export async function firstVin(access) {
-  return (await get('Auto zoeken', '/api/1/vehicles', access)).response?.[0]?.vin ?? null;
+/** Vraag Tesla bij welke regio dit account hoort. Lukt dat niet, dan is het de andere. */
+export async function findRegion(base, access) {
+  try {
+    const url = (await get(base, 'Regio opvragen', '/api/1/users/region', access)).response?.fleet_api_base_url?.replace(/\/+$/, '');
+    if ([EU, NA].includes(url) && url !== base) return url; // nooit een onbekend adres: daar gaat het token naartoe
+  } catch (e) { console.error(e.message); }
+  return base === EU ? NA : EU;
 }
-export async function vehicleData(access, vin) {
+export async function firstVin(base, access) {
+  return (await get(base, 'Auto zoeken', '/api/1/vehicles', access)).response?.[0]?.vin ?? null;
+}
+export async function vehicleData(base, access, vin) {
   const endpoints = encodeURIComponent('charge_state;drive_state;location_data;vehicle_state');
-  return (await get('Auto uitlezen', `/api/1/vehicles/${vin}/vehicle_data?endpoints=${endpoints}`, access)).response;
+  return (await get(base, 'Auto uitlezen', `/api/1/vehicles/${vin}/vehicle_data?endpoints=${endpoints}`, access)).response;
 }
-export async function chargingHistory(access, vin, from, to) {
+export async function chargingHistory(base, access, vin, from, to) {
   const all = [];
   for (let page = 1; page <= 10; page++) {
     const q = new URLSearchParams({ vin, startTime: new Date(from).toISOString(), endTime: new Date(to).toISOString(), pageNo: page, pageSize: 50 });
-    const j = await get('Laadbeurten ophalen', `/api/1/dx/charging/history?${q}`, access);
+    const j = await get(base, 'Laadbeurten ophalen', `/api/1/dx/charging/history?${q}`, access);
     const list = j.data ?? j.response?.data ?? [];
     all.push(...list);
     if (list.length < 50) break;

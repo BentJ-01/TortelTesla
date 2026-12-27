@@ -8,7 +8,8 @@ import { Miniflare, Response, convertV4MiniflareOptions } from 'miniflare';
 const BENT = 'b'.repeat(32), HANNAH = 'h'.repeat(32), SITE = 'https://bentj-01.github.io';
 const car = { odo: 1000, soc: 80, shift: null, asleep: false, present: false };
 let deny = null;
-const seen = { refresh: 0, registered: null, bodies: [] };
+const NA = 'fleet-api.prd.na.vn.cloud.tesla.com';
+const seen = { refresh: 0, registered: [], bodies: [] };
 let history = [];
 let mf;
 
@@ -22,7 +23,9 @@ async function fakeTesla(req) {
     return Response.json({ access_token: 'toegang', refresh_token: `r${seen.refresh}`, expires_in: 301 }); // verloopt na 1 s
   }
   if (req.headers.get('authorization') !== 'Bearer toegang') return new Response('{}', { status: 401 });
-  if (u.pathname === '/api/1/partner_accounts') { seen.registered = (await req.json()).domain; return Response.json({}); }
+  if (u.pathname === '/api/1/partner_accounts') { seen.registered.push(`${u.hostname} ${(await req.json()).domain}`); return Response.json({}); }
+  if (u.pathname === '/api/1/users/region') return Response.json({ response: { region: 'na', fleet_api_base_url: `https://${NA}` } });
+  if (u.hostname !== NA) return new Response('{}', { status: 421 }); // dit account hoort bij Noord-Amerika
   if (u.pathname === '/api/1/vehicles') return Response.json({ response: [{ vin: 'GEHEIMVIN' }] });
   if (u.pathname.endsWith('/vehicle_data')) {
     if (car.asleep) return new Response('{}', { status: 408 });
@@ -92,7 +95,6 @@ test('koppelen geweigerd: de app toont de reden van Tesla', async () => {
 test('koppelen: domein geregistreerd, state gecontroleerd', async () => {
   const { url } = await (await api('POST', '/tesla/connect')).json();
   const u = new URL(url);
-  assert.equal(seen.registered, 'laadkosten.test');
   assert.equal(u.searchParams.get('redirect_uri'), 'https://laadkosten.test/tesla/callback');
   assert.equal((await api('GET', '/tesla/callback?state=fout&code=x', { key: null })).status, 400);
   assert.equal((await data()).status.linked, false);
@@ -100,6 +102,8 @@ test('koppelen: domein geregistreerd, state gecontroleerd', async () => {
   assert.equal((await api('GET', cb, { key: null })).status, 200);
   assert.equal((await api('GET', cb, { key: null })).status, 400); // maar één keer bruikbaar
   assert.equal((await data()).status.linked, true);
+  // eerst Europa, na fout 421 de juiste regio
+  assert.deepEqual(seen.registered, ['fleet-api.prd.eu.vn.cloud.tesla.com laadkosten.test', `${NA} laadkosten.test`]);
 });
 
 test('volledige rit via signaal, wekker en slapende auto', async () => {

@@ -106,15 +106,20 @@ export class Car extends DurableObject {
     }
     return this.get('publicKey');
   }
+  base() { return this.get('base', tesla.EU); }
+  /** Tesla wil het domein in elke gebruikte regio apart geregistreerd zien. */
+  async register(domain) {
+    const id = `${this.base()} ${domain}`;
+    if (this.get('registered') === id) return;
+    await this.publicKey();
+    await tesla.registerDomain(this.env, this.base(), domain);
+    this.put('registered', id);
+  }
   async beginLogin(origin) {
     if (!this.env.TESLA_CLIENT_ID || !this.env.TESLA_CLIENT_SECRET) return { error: 'De Tesla-gegevens ontbreken nog op de server.' };
     try {
       const domain = new URL(origin).hostname;
-      if (this.get('registered') !== domain) {
-        await this.publicKey();
-        await tesla.registerDomain(this.env, domain);
-        this.put('registered', domain);
-      }
+      await this.register(domain);
     } catch (e) { return { error: this.explain(e, true) }; }
     const state = crypto.randomUUID();
     this.put('login', { state, until: Date.now() + 15 * 60000 });
@@ -127,8 +132,15 @@ export class Car extends DurableObject {
       if (!login || !state || !code || state !== login.state || Date.now() > login.until) return 'De aanmelding is verlopen of al gebruikt.';
       this.put('login', null);
       try {
-        this.saveTokens(await tesla.exchangeCode(this.env, code, redirect));
-        const vin = await tesla.firstVin(await this.access());
+        this.saveTokens(await tesla.exchangeCode(this.env, this.base(), code, redirect));
+        const access = await this.access();
+        let vin;
+        try { vin = await tesla.firstVin(this.base(), access); } catch (e) {
+          if (e.status !== 421) throw e;
+          this.put('base', await tesla.findRegion(this.base(), access)); // blijft bewaard voor een volgende poging
+          await this.register(new URL(redirect).hostname);
+          vin = await tesla.firstVin(this.base(), access);
+        }
         if (!vin) throw new Error('Geen auto gevonden op dit Tesla-account.');
         this.put('vin', vin);
         this.put('error', null);
@@ -177,7 +189,7 @@ export class Car extends DurableObject {
       const access = await this.access();
       if (!this.get('vin')) throw new Error('De auto is nog niet gekoppeld.');
       this.put('polls', { month, n: n + 1 });
-      reading = tesla.toReading(await tesla.vehicleData(access, this.get('vin')), Date.now());
+      reading = tesla.toReading(await tesla.vehicleData(this.base(), access, this.get('vin')), Date.now());
     } catch (e) { failed = e; }
 
     let again;
@@ -214,7 +226,7 @@ export class Car extends DurableObject {
     return this.serial(async () => {
       if (!this.get('tokens') || !this.get('vin')) return { error: 'De auto is nog niet gekoppeld.' };
       try {
-        const list = await tesla.chargingHistory(await this.access(), this.get('vin'), Date.now() - 60 * DAY, Date.now());
+        const list = await tesla.chargingHistory(this.base(), await this.access(), this.get('vin'), Date.now() - 60 * DAY, Date.now());
         const rows = list.map(tesla.toCharge).filter(Boolean);
         for (const c of rows) this.sql.exec('INSERT OR REPLACE INTO superchargers VALUES (?,?,?,?,?,?,?)', c.id, c.at, c.until, c.kwh, c.cost, c.currency, c.place);
         this.put('synced', Date.now());
@@ -259,7 +271,7 @@ export class Car extends DurableObject {
       try {
         const access = await this.access();
         try {
-          const v = await tesla.vehicleData(access, this.get('vin'));
+          const v = await tesla.vehicleData(this.base(), access, this.get('vin'));
           const pick = (o, ks) => Object.fromEntries(ks.map((k) => [k, o?.[k] ?? null]));
           out.car = {
             ...pick(v.charge_state, ['battery_level', 'battery_range', 'charging_state', 'charge_energy_added', 'fast_charger_present']),
@@ -267,7 +279,7 @@ export class Car extends DurableObject {
             shift_state: v.drive_state?.shift_state ?? null, has_location: v.drive_state?.latitude != null,
           };
         } catch (e) { out.car = e.status === 408 ? 'De auto slaapt.' : this.explain(e); }
-        const [c] = await tesla.chargingHistory(access, this.get('vin'), Date.now() - 365 * DAY, Date.now());
+        const [c] = await tesla.chargingHistory(this.base(), access, this.get('vin'), Date.now() - 365 * DAY, Date.now());
         out.charge = c ? { fields: Object.keys(c), start: c.chargeStartDateTime, stop: c.chargeStopDateTime, fees: c.fees?.map(({ feeType, currencyCode, pricingType, rateBase, usageBase, usageTier1, usageTier2, totalDue, uom, status }) => ({ feeType, currencyCode, pricingType, rateBase, usageBase, usageTier1, usageTier2, totalDue, uom, status })) } : 'Geen laadbeurten gevonden.';
       } catch (e) { out.error = this.explain(e); }
       return out;
