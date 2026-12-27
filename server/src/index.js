@@ -92,6 +92,7 @@ export class Car extends DurableObject {
       CREATE TABLE IF NOT EXISTS superchargers (id TEXT PRIMARY KEY, at INTEGER, until INTEGER, kwh REAL, cost REAL, currency TEXT, place TEXT);
       CREATE TABLE IF NOT EXISTS prefs (kind TEXT, k TEXT, v TEXT, PRIMARY KEY (kind, k));`);
     if (!this.sql.exec("SELECT 1 FROM pragma_table_info('detected') WHERE name = 'place'").toArray().length) this.sql.exec('ALTER TABLE detected ADD COLUMN place TEXT');
+    this.rescale();
   }
   get(k, d = null) { const r = this.sql.exec('SELECT v FROM kv WHERE k = ?', k).toArray()[0]; return r ? JSON.parse(r.v) : d; }
   put(k, v) { this.sql.exec('INSERT OR REPLACE INTO kv VALUES (?, ?)', k, JSON.stringify(v)); }
@@ -221,7 +222,16 @@ export class Car extends DurableObject {
   }
   capacity() {
     const v = Number(String(this.prefs('cfg').cap ?? '').replace(',', '.'));
-    return v > 0 ? v : 75;
+    return v > 0 ? v : 62; // zelfde standaard als de app (split.js)
+  }
+  /** Ritten zijn bewaard in kWh; reken ze om als de accucapaciteit verandert. */
+  rescale() {
+    const old = this.get('capUsed', 75), cap = this.capacity(); // 75 was de eerste standaard
+    if (old === cap) return;
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('UPDATE trips SET kwh = kwh * ? WHERE estimated = 0', cap / old);
+      this.put('capUsed', cap);
+    });
   }
 
   // --- Supercharger-beurten ---
@@ -245,9 +255,10 @@ export class Car extends DurableObject {
   }
   async setPref(kind, key, value) {
     if (!Object.hasOwn(PREFS, kind) || typeof key !== 'string') return false;
-    if (value === null) { this.sql.exec('DELETE FROM prefs WHERE kind = ? AND k = ?', kind, key); return true; }
-    if (!PREFS[kind](key, value)) return false;
-    this.sql.exec('INSERT OR REPLACE INTO prefs VALUES (?,?,?)', kind, key, JSON.stringify(value));
+    if (value === null) this.sql.exec('DELETE FROM prefs WHERE kind = ? AND k = ?', kind, key);
+    else if (!PREFS[kind](key, value)) return false;
+    else this.sql.exec('INSERT OR REPLACE INTO prefs VALUES (?,?,?)', kind, key, JSON.stringify(value));
+    this.rescale();
     return true;
   }
   async read(from, to) {

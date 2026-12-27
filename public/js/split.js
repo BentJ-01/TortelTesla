@@ -5,7 +5,7 @@
 export const OWNER = 'Bent';
 export const PARTNER = 'Hannah';
 export const SHARED = 'Samen';
-export const DEFAULT_CAPACITY_KWH = 75;
+export const DEFAULT_CAPACITY_KWH = 62; // Model 3 basis (2026); bronnen zeggen 60,5 tot 64
 
 /** Zet een bestuurdersnaam om naar Bent/Hannah, of null als we het niet herkennen. */
 export function canonicalDriver(raw) {

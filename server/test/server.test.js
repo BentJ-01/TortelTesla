@@ -116,7 +116,7 @@ test('volledige rit via signaal, wekker en slapende auto', async () => {
   const d = await until(async () => { const x = await data(); return x.drives.length && x; });
   assert.equal(d.drives[0].driver, 'Hannah');
   assert.ok(Math.abs(d.drives[0].km - 12) < 0.01);
-  assert.ok(Math.abs(d.drives[0].energyKwh - 2.25) < 0.01);
+  assert.ok(Math.abs(d.drives[0].energyKwh - 1.86) < 0.01);
   assert.equal(d.drives[0].to, 'Vosselaar');
   assert.equal(d.status.tracking, false);
   assert.equal(d.status.error, null);
@@ -144,6 +144,14 @@ test('aanpassingen zijn gedeeld en worden gecontroleerd', async () => {
   assert.equal((await put('overrides', '123', null)).status, 200);
   assert.deepEqual((await data()).prefs.overrides, {});
   for (const bad of [['overrides', '1', 'Piet'], ['chargeCosts', '1', -5], ['chargeCosts', '1', '5'], ['extraCharges', '1', { kwh: 0, cost: 5 }], ['extraCharges', '1', { cost: 5 }], ['constructor', '1', 'x'], ['tokens', 'a', 'b'], [undefined, undefined, undefined]]) assert.equal((await put(...bad)).status, 400);
+});
+
+test('andere accucapaciteit: ritten worden herrekend', async () => {
+  const kwh = async () => (await data()).drives[0].energyKwh;
+  await api('PUT', '/pref', { body: { kind: 'cfg', key: 'cap', value: '60,5' } });
+  assert.ok(Math.abs(await kwh() - 1.815) < 0.001);
+  await api('PUT', '/pref', { body: { kind: 'cfg', key: 'cap', value: null } });
+  assert.ok(Math.abs(await kwh() - 1.86) < 0.001);
 });
 
 test('ruwe data verklapt geen VIN of locatie', async () => {
