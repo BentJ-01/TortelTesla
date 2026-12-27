@@ -73,3 +73,16 @@ test('Supercharger zonder factuur krijgt niet de thuisprijs', () => {
   const r = splitCosts({ charges: [charges[0], { at: 5, energyKwh: 30, cost: null, supercharger: true }], drives: [d(10, 'Bent', 80, 60)] }, { homePrice: 0.1 });
   close(r.rows[0].price, 0.4); close(r.actual, 20);
 });
+
+test('publieke paal: ingevuld bedrag bepaalt de prijs', () => {
+  const allego = { at: 5, energyKwh: 40, cost: null, supercharger: false };
+  const run = (o) => splitCosts({ charges: [charges[0], allego], drives: [d(10, 'Bent', 80, 60)] }, { capacityKwh: 75, ...o });
+  assert.equal(run({}).missing, 1);
+  const r = run({ chargeCosts: { 5: 24 } });
+  assert.equal(r.missing, 0); close(r.rows[0].price, 0.6); close(r.actual, 44);
+});
+
+test('zelf toegevoegde laadbeurt telt mee', () => {
+  const r = splitCosts({ charges: [], drives: [d(10, 'Bent', 80, 60)] }, { capacityKwh: 75, extraCharges: { 5: { kwh: 40, cost: 20 } } });
+  close(r.rows[0].cost, 7.5); close(r.actual, 20); assert.equal(r.chargeRows[0].manual, true);
+});

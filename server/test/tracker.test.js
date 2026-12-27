@@ -79,3 +79,8 @@ test('ondergrondse garage: rit wordt later afgesloten', () => {
   const r = play([...start, ['Hannah', 600], rd(600, 8, 78), rd(605, 12, 77, drive), rd(610, 14, 76), rd(615, 14, 76)]);
   assert.deepEqual(r.trips.map((t) => [t.driver, Math.round(t.km)]), [['Bent', 8], ['Hannah', 6]]);
 });
+
+test('publieke paal: kWh van de auto zelf, met de plaats', () => {
+  const r = play([['Bent', 0], rd(0, 1000, 90, { added: 41 }), rd(5, 1004, 89, { ...drive, added: 41 }), rd(10, 1006, 88), rd(15, 1006, 88)], { ...emptyState(), last: rd(-600, 1000, 35, { place: 'Turnhout' }) });
+  near(r.charges[0].kwh, 41); assert.equal(r.charges[0].place, 'Turnhout');
+});

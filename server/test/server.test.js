@@ -139,11 +139,11 @@ test('Supercharger-beurten ophalen, zonder dubbels', async () => {
 test('aanpassingen zijn gedeeld en worden gecontroleerd', async () => {
   const put = (kind, key, value, key2 = BENT) => api('PUT', '/pref', { key: key2, body: { kind, key, value } });
   assert.equal((await put('overrides', '123', 'Samen')).status, 200);
-  assert.equal((await put('settled', '2026-12', { amount: 5, at: 1 }, HANNAH)).status, 200);
-  assert.deepEqual((await data()).prefs, { overrides: { 123: 'Samen' }, freeCharges: {}, settled: { '2026-12': { amount: 5, at: 1 } }, cfg: {} });
+  assert.equal((await put('extraCharges', '456', { kwh: 41, cost: 18.5 }, HANNAH)).status, 200);
+  assert.deepEqual((await data()).prefs, { overrides: { 123: 'Samen' }, freeCharges: {}, chargeCosts: {}, extraCharges: { 456: { kwh: 41, cost: 18.5 } }, cfg: {} });
   assert.equal((await put('overrides', '123', null)).status, 200);
   assert.deepEqual((await data()).prefs.overrides, {});
-  for (const bad of [['overrides', '1', 'Piet'], ['constructor', '1', 'x'], ['tokens', 'a', 'b'], [undefined, undefined, undefined]]) assert.equal((await put(...bad)).status, 400);
+  for (const bad of [['overrides', '1', 'Piet'], ['chargeCosts', '1', -5], ['chargeCosts', '1', '5'], ['extraCharges', '1', { kwh: 0, cost: 5 }], ['extraCharges', '1', { cost: 5 }], ['constructor', '1', 'x'], ['tokens', 'a', 'b'], [undefined, undefined, undefined]]) assert.equal((await put(...bad)).status, 400);
 });
 
 test('ruwe data verklapt geen VIN of locatie', async () => {

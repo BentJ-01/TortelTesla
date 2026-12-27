@@ -18,7 +18,7 @@ cd server && npm ci && npm test   # server, met een nagebootste Tesla
 1. Een telefoon verbindt via bluetooth met de auto en stuurt `POST /start` met de eigen sleutel.
 2. De server leest elke 5 minuten kilometerstand en batterij, tot de auto twee keer na elkaar geparkeerd staat. Daarna wordt er niets meer gemeten.
 3. Kilometers zonder signaal worden een rit met onbekende bestuurder.
-4. Supercharger-beurten worden dagelijks opgehaald. Ander laden wordt afgeleid uit een gestegen batterijpeil.
+4. Supercharger-beurten worden dagelijks opgehaald. Ander laden (Allego, thuis, ...) wordt afgeleid uit een gestegen batterijpeil; het bedrag vul je in de app in.
 
 Coördinaten worden meteen omgezet naar een plaatsnaam en niet bewaard. De server stuurt nooit commando's naar de auto.
 

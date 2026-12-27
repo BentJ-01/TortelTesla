@@ -76,7 +76,10 @@ export function step(state, r, { cap = 75 } = {}) {
   // Supercharger-beurten komen ook uit de Tesla-historiek; die ontdubbelen we bij het uitlezen.
   const detectCharge = (soc, at) => {
     if (!s.last || soc - s.last.soc < 3) return;
-    charges.push({ at, since: s.last.at, kwh: ((soc - s.last.soc) / 100) * cap });
+    const est = ((soc - s.last.soc) / 100) * cap;
+    // De auto onthoudt hoeveel er de laatste keer bijkwam: preciezer, als het ongeveer klopt met het peil.
+    const kwh = Math.abs(r.added - est) < est * 0.25 ? r.added : est;
+    charges.push({ at, since: s.last.at, kwh, place: s.last.place ?? null });
   };
 
   if (s.trip && s.pending) {

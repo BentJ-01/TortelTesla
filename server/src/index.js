@@ -71,10 +71,12 @@ export default {
 };
 const result = (r) => json(r, r.error ? 502 : 200);
 
+const amount = (v) => Number.isFinite(v) && v >= 0 && v < 1000;
 const PREFS = {
   overrides: (k, v) => /^\d{1,15}$/.test(k) && ['Bent', 'Hannah', 'Samen'].includes(v),
   freeCharges: (k, v) => /^\d{1,15}$/.test(k) && v === true,
-  settled: (k, v) => /^\d{4}-\d{2}$/.test(k) && Number.isFinite(v?.amount) && Number.isFinite(v?.at),
+  chargeCosts: (k, v) => /^\d{1,15}$/.test(k) && amount(v), // betaald bij een lader die Tesla niet kent
+  extraCharges: (k, v) => /^\d{1,15}$/.test(k) && amount(v?.kwh) && v.kwh > 0 && amount(v.cost) && Object.keys(v).length === 2,
   cfg: (k, v) => ['cap', 'home'].includes(k) && typeof v === 'string' && v.length < 10,
 };
 
@@ -89,6 +91,7 @@ export class Car extends DurableObject {
       CREATE TABLE IF NOT EXISTS detected (at INTEGER PRIMARY KEY, since INTEGER, kwh REAL);
       CREATE TABLE IF NOT EXISTS superchargers (id TEXT PRIMARY KEY, at INTEGER, until INTEGER, kwh REAL, cost REAL, currency TEXT, place TEXT);
       CREATE TABLE IF NOT EXISTS prefs (kind TEXT, k TEXT, v TEXT, PRIMARY KEY (kind, k));`);
+    if (!this.sql.exec("SELECT 1 FROM pragma_table_info('detected') WHERE name = 'place'").toArray().length) this.sql.exec('ALTER TABLE detected ADD COLUMN place TEXT');
   }
   get(k, d = null) { const r = this.sql.exec('SELECT v FROM kv WHERE k = ?', k).toArray()[0]; return r ? JSON.parse(r.v) : d; }
   put(k, v) { this.sql.exec('INSERT OR REPLACE INTO kv VALUES (?, ?)', k, JSON.stringify(v)); }
@@ -198,7 +201,7 @@ export class Car extends DurableObject {
       state = out.state;
       this.ctx.storage.transactionSync(() => {
         for (const t of out.trips) this.sql.exec('INSERT OR REPLACE INTO trips VALUES (?,?,?,?,?,?,?,?)', t.at, t.endAt, t.driver, t.km, t.kwh, t.estimated ? 1 : 0, t.from, t.to);
-        for (const c of out.charges) this.sql.exec('INSERT OR REPLACE INTO detected VALUES (?,?,?)', c.at, c.since, c.kwh);
+        for (const c of out.charges) this.sql.exec('INSERT OR REPLACE INTO detected (at, since, kwh, place) VALUES (?,?,?,?)', c.at, c.since, c.kwh, c.place);
         this.put('state', state);
         this.put('error', null);
         this.put('seen', reading.at);
@@ -256,7 +259,7 @@ export class Car extends DurableObject {
       .filter((d) => !paid.some((p) => p.until >= d.since - 600000 && p.at <= d.at + 600000)); // zelfde beurt niet dubbel
     const charges = [
       ...paid.filter((p) => p.at >= back && p.at < to).map((p) => ({ at: p.at, energyKwh: p.kwh, cost: p.cost, place: p.place, supercharger: true })),
-      ...other.map((d) => ({ at: d.at, energyKwh: d.kwh, cost: null, place: null, supercharger: false })),
+      ...other.map((d) => ({ at: d.at, energyKwh: d.kwh, cost: null, place: d.place, supercharger: false })),
     ].sort((a, b) => a.at - b.at);
     return {
       drives, charges,

@@ -1,4 +1,4 @@
-import { splitCosts, settlement, pricePerKwh, OWNER, PARTNER, SHARED, DEFAULT_CAPACITY_KWH } from './split.js';
+import { splitCosts, settlement, OWNER, PARTNER, SHARED, DEFAULT_CAPACITY_KWH } from './split.js';
 import { fetchMonth, savePref, connectTesla, syncCharges, fetchRaw } from './api.js';
 
 const $ = (id) => document.getElementById(id);
@@ -20,7 +20,8 @@ const DEFAULT_CFG = { cap: String(DEFAULT_CAPACITY_KWH), home: '' };
 let cfg = { ...DEFAULT_CFG, ...store.get('cfg', {}) };
 let overrides = store.get('overrides', {}); // { [rit-starttijd]: 'Bent' | 'Hannah' | 'Samen' }
 let freeCharges = store.get('freeCharges', {}); // { [laadbeurt-starttijd]: true } = gratis
-let settled = store.get('settled', {}); // { '2026-12': { amount, at } }
+let chargeCosts = store.get('chargeCosts', {}); // { [laadbeurt-starttijd]: betaald bedrag }
+let extraCharges = store.get('extraCharges', {}); // { [starttijd]: { kwh, cost } } = zelf toegevoegd
 let theme = store.get('theme', 'system');
 let tab = 'costs';
 let data = null;
@@ -28,9 +29,8 @@ let error = null;
 let lastAmount = null;
 
 const isDemo = () => !(server.url && server.key);
-const monthKey = () => `${ym.y}-${String(ym.m + 1).padStart(2, '0')}`;
 const range = () => ({ from: Date.UTC(ym.y, ym.m, 1), to: Date.UTC(ym.y, ym.m + 1, 1) });
-const params = () => ({ capacityKwh: Number(cfg.cap.replace(',', '.')) || DEFAULT_CAPACITY_KWH, homePrice: cfg.home ? Number(cfg.home.replace(',', '.')) : null, overrides, freeCharges, range: range() });
+const params = () => ({ capacityKwh: Number(cfg.cap.replace(',', '.')) || DEFAULT_CAPACITY_KWH, homePrice: cfg.home ? Number(cfg.home.replace(',', '.')) : null, overrides, freeCharges, chargeCosts, extraCharges, range: range() });
 
 // Weergave: systeem, licht of donker
 function applyTheme() {
@@ -66,7 +66,7 @@ async function load() {
       const d = await fetchMonth(server, { from, to });
       if (id !== loads) return; // ondertussen is een andere maand gekozen
       data = d;
-      ({ overrides, freeCharges, settled } = d.prefs);
+      ({ overrides, freeCharges, chargeCosts = {}, extraCharges = {} } = d.prefs);
       cfg = { ...DEFAULT_CFG, ...d.prefs.cfg };
     }
   } catch (e) {
@@ -90,7 +90,6 @@ const routeText = (x) => {
   return x.from && x.to && x.from !== x.to ? `${esc(x.from)} → ${esc(x.to)}` : `${esc(x.from || x.to)} (rondrit)`;
 };
 const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
-const check = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
 function countTo(el, to, from) {
   if (reduceMotion.matches || from == null || Math.abs(to - from) < 0.005) { el.textContent = eur(to); return; }
@@ -122,10 +121,8 @@ function render() {
 
   const r = splitCosts(data, params());
   const st = settlement(r);
-  const done = settled[monthKey()];
   const own = (n) => r.totals[n].cost;
   renderStats(r);
-  const stale = done && Math.abs(done.amount - st.amount) > 0.005;
   const equal = st.amount < 0.005;
 
   // Bedrag
@@ -134,11 +131,10 @@ function render() {
     <div class="amount num" aria-hidden="true">${eur(lastAmount ?? st.amount)}</div>
     <p class="sub"><span class="inl">${mii(PARTNER)} ${eur(own(PARTNER))}</span> + <span class="inl">½ ${pair()} ${eur(own(SHARED) / 2)}</span></p>
     ${r.unassigned ? `<p class="alert">${r.unassigned} ${r.unassigned === 1 ? 'rit wacht' : 'ritten wachten'} op een bestuurder · ${eur(r.unassignedCost)} niet meegeteld</p>` : ''}
-    ${stale ? `<p class="alert">Bedrag gewijzigd sinds afrekenen (${eur(done.amount)})</p>` : ''}
-    <button class="cta${done ? ' done' : ''}" id="settle">${done ? `${check}Afgerekend · Ongedaan maken` : 'Markeer als afgerekend'}</button>`;
+    ${r.missing ? `<button type="button" class="alert" data-act="charges">${r.missing === 1 ? 'Bedrag van 1 laadbeurt ontbreekt' : `Bedrag van ${r.missing} laadbeurten ontbreekt`} · invullen</button>` : ''}`;
   countTo($('hero').querySelector('.amount'), st.amount, lastAmount);
   lastAmount = st.amount;
-  const status = equal ? `Alles is gelijk in ${label}` : `${PARTNER} betaalt ${OWNER} ${eur(st.amount)} voor ${label}${done ? ', afgerekend' : ''}`;
+  const status = equal ? `Alles is gelijk in ${label}` : `${PARTNER} betaalt ${OWNER} ${eur(st.amount)} voor ${label}`;
   if ($('sr').textContent !== status) $('sr').textContent = status;
 
   // Verdeling
@@ -156,11 +152,13 @@ function render() {
   const cdtf = new Intl.DateTimeFormat('nl-BE', { weekday: 'short', day: 'numeric', month: 'short' });
   const nFree = r.chargeRows.filter((c) => c.free).length;
   $('chargesWrap').innerHTML = `<summary>Laadbeurten<small class="num">${r.chargeRows.length}${nFree ? ` · ${nFree} gratis` : ''}</small></summary><ul class="charges">${r.chargeRows.map((c) => {
-    const was = pricePerKwh(c, cfg.home ? Number(cfg.home.replace(',', '.')) : null); // prijs als hij gefactureerd wordt
-    const info = c.free ? 'niet gefactureerd' : was == null ? '<span class="tag warn">prijs ontbreekt</span>' : `${eur(c.cost ?? was * c.energyKwh)} · ${eur(was)}/kWh`;
-    return `<li data-at="${c.at}"><div><b>${cdtf.format(c.at)}</b>${c.cost == null && !c.supercharger ? '<span class="tag">thuis</span>' : ''}<small class="num">${nr(c.energyKwh)} kWh · ${info}</small></div>
-      <label class="free" for="c${c.at}"><span>Gratis</span><input type="checkbox" role="switch" id="c${c.at}"${c.free ? ' checked' : ''}><i></i></label></li>`;
-  }).join('') || '<li><small>Geen laadbeurten.</small></li>'}</ul>`;
+    const price = c.free ? 'niet gefactureerd' : c.price == null ? (c.supercharger ? 'factuur volgt' : '') : `${eur(c.cost ?? c.price * c.energyKwh)} · ${eur(c.price)}/kWh`;
+    const info = [c.place && esc(c.place), `${nr(c.energyKwh)} kWh`, price].filter(Boolean).join(' · ');
+    const day = cdtf.format(c.at);
+    const paid = c.askCost && !c.free ? `<label class="paid${c.price == null ? ' todo' : ''}"><span>Betaald €</span><input inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Betaald bedrag voor ${day}" value="${c.cost == null ? '' : nr(c.cost, 2)}"></label>` : '';
+    return `<li data-at="${c.at}"><div><b>${day}</b>${c.supercharger ? '' : '<span class="tag">geen Tesla-lader</span>'}<small class="num">${info}</small>${paid}</div>
+      ${c.manual ? '<button type="button" class="link" data-act="remove">Verwijder</button>' : `<label class="free" for="c${c.at}"><span>Gratis</span><input type="checkbox" role="switch" id="c${c.at}"${c.free ? ' checked' : ''}><i></i></label>`}</li>`;
+  }).join('') || '<li><small>Geen laadbeurten.</small></li>'}</ul><button type="button" class="btn add" data-act="add">Laadbeurt toevoegen</button>`;
 
   // Ritten
   const dtf = new Intl.DateTimeFormat('nl-BE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -220,10 +218,9 @@ document.addEventListener('click', (e) => {
   if (t.dataset.act === 'retry') load();
   if (t.id === 'prev') { ym = ym.m === 0 ? { y: ym.y - 1, m: 11 } : { y: ym.y, m: ym.m - 1 }; load(); }
   if (t.id === 'next') { ym = ym.m === 11 ? { y: ym.y + 1, m: 0 } : { y: ym.y, m: ym.m + 1 }; load(); }
-  if (t.id === 'settle') {
-    const k = monthKey();
-    save('settled', settled, k, settled[k] ? null : { amount: settlement(splitCosts(data, params())).amount, at: Date.now() }); render();
-  }
+  if (t.dataset.act === 'charges') { $('chargesWrap').open = true; $('chargesWrap').querySelector('.paid.todo input')?.focus(); }
+  if (t.dataset.act === 'add') openAdd();
+  if (t.dataset.act === 'remove') { save('extraCharges', extraCharges, t.closest('li').dataset.at, null); render(); }
   if (t.id === 'settingsBtn' || t.dataset.open === 'settings') openSettings();
 });
 
@@ -238,7 +235,36 @@ $('tripsWrap').addEventListener('change', (e) => {
 $('chargesWrap').addEventListener('change', (e) => {
   const li = e.target.closest('li[data-at]');
   if (!li) return;
-  save('freeCharges', freeCharges, li.dataset.at, e.target.checked ? true : null); render();
+  const at = li.dataset.at;
+  if (e.target.type === 'checkbox') save('freeCharges', freeCharges, at, e.target.checked ? true : null);
+  else {
+    const v = e.target.value.trim(), x = parseAmount(v);
+    if (!v) save('chargeCosts', chargeCosts, at, null);
+    else if (x != null) save('chargeCosts', chargeCosts, at, x);
+  }
+  render();
+});
+
+/** "18,50" of "€ 18.50" naar 18.5; null als het geen geldig bedrag is. */
+function parseAmount(v) {
+  const x = Number(v.replace(/[€\s]/g, '').replace(',', '.'));
+  return v.trim() && Number.isFinite(x) && x >= 0 && x < 1000 ? x : null;
+}
+
+// Laadbeurt zelf toevoegen
+const addSheet = $('addSheet');
+function openAdd() {
+  $('addForm').reset(); $('addErr').textContent = '';
+  const d = new Date();
+  $('addAt').value = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  addSheet.showModal();
+}
+$('addForm').addEventListener('submit', (e) => {
+  if (e.submitter?.value === 'cancel') return;
+  const at = Date.parse($('addAt').value), kwh = parseAmount($('addKwh').value), cost = parseAmount($('addCost').value);
+  const bad = !(at > 0 && at <= Date.now() + 60000) ? ['addAt', 'Kies een tijdstip in het verleden.'] : !kwh ? ['addKwh', 'Vul het aantal kWh in.'] : cost == null ? ['addCost', 'Vul het betaalde bedrag in.'] : null;
+  if (bad) { e.preventDefault(); $('addErr').textContent = bad[1]; $(bad[0]).focus(); return; }
+  save('extraCharges', extraCharges, String(at), { kwh, cost }); render();
 });
 
 // Instellingen
@@ -270,7 +296,7 @@ $('settingsForm').addEventListener('submit', async (e) => {
   const changed = Object.keys(next).filter((k) => next[k] !== cfg[k]);
   server = { url, key };
   store.set('server', server);
-  if (!same) { data = null; overrides = store.get('overrides', {}); freeCharges = store.get('freeCharges', {}); settled = store.get('settled', {}); }
+  if (!same) { data = null; overrides = store.get('overrides', {}); freeCharges = store.get('freeCharges', {}); chargeCosts = store.get('chargeCosts', {}); extraCharges = store.get('extraCharges', {}); }
   for (const k of changed) await save('cfg', cfg, k, next[k]);
   if (!error) load();
 });
@@ -284,7 +310,7 @@ $('sync').addEventListener('click', (e) => tool(e.target, async () => { const r 
 $('raw').addEventListener('click', (e) => tool(e.target, async () => { $('rawout').textContent = JSON.stringify(await fetchRaw(server), null, 1); }));
 
 // Terug in de app: toon meteen nieuwe ritten en aanpassingen van het andere toestel
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !isDemo() && !sheet.open) load(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !isDemo() && !sheet.open && !addSheet.open) load(); });
 
 load();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

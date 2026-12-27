@@ -69,5 +69,20 @@
     </div>
   </form>
 </dialog>
+<dialog id="addSheet" aria-labelledby="addTitle">
+  <form method="dialog" class="sheet" id="addForm">
+    <h2 id="addTitle">Laadbeurt toevoegen</h2>
+    <label class="field" for="addAt">Wanneer<input id="addAt" type="datetime-local" aria-describedby="addErr"></label>
+    <div class="row">
+      <label class="field" for="addKwh">Geladen (kWh)<input id="addKwh" type="text" inputmode="decimal" autocomplete="off" aria-describedby="addErr"></label>
+      <label class="field" for="addCost">Betaald (€)<input id="addCost" type="text" inputmode="decimal" autocomplete="off" aria-describedby="addErr"></label>
+    </div>
+    <p class="form-err" id="addErr" role="alert"></p>
+    <div class="actions">
+      <button class="btn" value="cancel" formnovalidate>Sluiten</button>
+      <button class="btn primary" value="save">Toevoegen</button>
+    </div>
+  </form>
+</dialog>
 <script type="module" src="js/app.js"></script>
 </body></html>
