@@ -1,0 +1,20 @@
+name = "laadkosten"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+[vars]
+APP_ORIGIN = "https://bentj-01.github.io"
+POLL_SECONDS = "300"
+MAX_POLLS_PER_MONTH = "4000" # rem op de kosten: ongeveer $8 bij $0,002 per meting
+
+[[durable_objects.bindings]]
+name = "CAR"
+class_name = "Car"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Car"]
+
+[triggers]
+crons = ["17 3 * * *"] # dagelijks de Supercharger-beurten ophalen

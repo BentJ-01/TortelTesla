@@ -1,0 +1,39 @@
+name: Server naar Cloudflare
+on:
+  push: { branches: [main], paths: ["server/**", ".github/workflows/server.yml"] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: server }
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: server } }
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - name: Online zetten
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npx wrangler deploy
+      - name: Geheimen doorgeven
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        env:
+          KEY_BENT: ${{ secrets.KEY_BENT }}
+          KEY_HANNAH: ${{ secrets.KEY_HANNAH }}
+          TESLA_CLIENT_ID: ${{ secrets.TESLA_CLIENT_ID }}
+          TESLA_CLIENT_SECRET: ${{ secrets.TESLA_CLIENT_SECRET }}
+        run: |
+          node -e '
+            const names = ["KEY_BENT", "KEY_HANNAH", "TESLA_CLIENT_ID", "TESLA_CLIENT_SECRET"];
+            process.stdout.write(JSON.stringify(Object.fromEntries(names.filter((n) => process.env[n]).map((n) => [n, process.env[n]]))));
+          ' > "$RUNNER_TEMP/s.json"
+          if [ "$(cat "$RUNNER_TEMP/s.json")" != "{}" ]; then npx wrangler secret bulk "$RUNNER_TEMP/s.json"; fi
+          rm "$RUNNER_TEMP/s.json"
+      - name: Nog niet ingesteld
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "::notice::Getest maar niet online gezet, want CLOUDFLARE_API_TOKEN ontbreekt. Zie SETUP.md."

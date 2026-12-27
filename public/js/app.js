@@ -1,5 +1,5 @@
 import { splitCosts, settlement, pricePerKwh, OWNER, PARTNER, SHARED, DEFAULT_CAPACITY_KWH } from './split.js';
-import { fetchMonth, fetchRaw } from './tessie.js';
+import { fetchMonth, savePref, connectTesla, syncCharges, fetchRaw } from './api.js';
 
 const $ = (id) => document.getElementById(id);
 const DEMO_REF = Date.UTC(2025, 11, 1); // sample.json begint op 1 dec 2025
@@ -15,7 +15,9 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const now = new Date();
 const current = { y: now.getUTCFullYear(), m: now.getUTCMonth() };
 let ym = { ...current };
-let cfg = store.get('cfg', { token: '', vin: '', cap: String(DEFAULT_CAPACITY_KWH), home: '' });
+let server = store.get('server', { url: '', key: '' }); // per toestel; de rest komt van de server en is gedeeld
+const DEFAULT_CFG = { cap: String(DEFAULT_CAPACITY_KWH), home: '' };
+let cfg = { ...DEFAULT_CFG, ...store.get('cfg', {}) };
 let overrides = store.get('overrides', {}); // { [rit-starttijd]: 'Bent' | 'Hannah' | 'Samen' }
 let freeCharges = store.get('freeCharges', {}); // { [laadbeurt-starttijd]: true } = gratis
 let settled = store.get('settled', {}); // { '2026-12': { amount, at } }
@@ -25,10 +27,10 @@ let data = null;
 let error = null;
 let lastAmount = null;
 
-const isDemo = () => !(cfg.token && cfg.vin);
+const isDemo = () => !(server.url && server.key);
 const monthKey = () => `${ym.y}-${String(ym.m + 1).padStart(2, '0')}`;
 const range = () => ({ from: Date.UTC(ym.y, ym.m, 1), to: Date.UTC(ym.y, ym.m + 1, 1) });
-const params = () => ({ capacityKwh: Number(cfg.cap) || DEFAULT_CAPACITY_KWH, homePrice: cfg.home ? Number(cfg.home.replace(',', '.')) : null, overrides, freeCharges, range: range() });
+const params = () => ({ capacityKwh: Number(cfg.cap.replace(',', '.')) || DEFAULT_CAPACITY_KWH, homePrice: cfg.home ? Number(cfg.home.replace(',', '.')) : null, overrides, freeCharges, range: range() });
 
 // Weergave: systeem, licht of donker
 function applyTheme() {
@@ -39,8 +41,18 @@ function applyTheme() {
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 applyTheme();
 
+/** Bewaar een aanpassing: gedeeld via de server, of lokaal in de demo. value null = wissen. */
+async function save(kind, all, key, value) {
+  if (value === null) delete all[key]; else all[key] = value;
+  if (isDemo()) { store.set(kind, all); return; }
+  try { await savePref(server, kind, key, value); }
+  catch (e) { await load(); error = `Niet bewaard. ${e.message}`; render(); }
+}
+
+let loads = 0;
 async function load() {
   const { from, to } = range();
+  const id = ++loads;
   error = null;
   const app = $('app');
   app.setAttribute('aria-busy', 'true');
@@ -51,15 +63,19 @@ async function load() {
       const shift = from - DEMO_REF; // demo-data verschuift mee naar de gekozen maand
       data = { drives: s.drives.map((x) => ({ ...x, at: x.at + shift })), charges: s.charges.map((x) => ({ ...x, at: x.at + shift })) };
     } else {
-      data = await fetchMonth({ token: cfg.token, vin: cfg.vin, from, to });
+      const d = await fetchMonth(server, { from, to });
+      if (id !== loads) return; // ondertussen is een andere maand gekozen
+      data = d;
+      ({ overrides, freeCharges, settled } = d.prefs);
+      cfg = { ...DEFAULT_CFG, ...d.prefs.cfg };
     }
   } catch (e) {
+    if (id !== loads) return;
     data = null;
     error = e.message;
   } finally {
     clearTimeout(t);
-    app.classList.remove('busy');
-    app.removeAttribute('aria-busy');
+    if (id === loads) { app.classList.remove('busy'); app.removeAttribute('aria-busy'); }
   }
   render();
 }
@@ -93,10 +109,14 @@ function render() {
   $('next').disabled = ym.y === current.y && ym.m === current.m;
 
   const banners = [];
-  if (isDemo()) banners.push('<button class="pill" data-open="settings">Demo-data · koppel Tessie</button>');
+  if (isDemo()) banners.push('<button class="pill" data-open="settings">Demo-data · koppel de server</button>');
+  const st0 = data?.status;
+  if (st0 && !st0.linked) banners.push('<button class="pill" data-open="settings">Koppel je Tesla om te starten</button>');
+  else if (st0?.tracking) banners.push('<span class="pill">Rit bezig</span>');
+  if (st0?.linked && st0.error && !error) banners.push(`<div class="notice err"><span>${esc(st0.error)}</span><button data-open="settings">Instellingen</button></div>`);
   if (error) banners.push('<div class="notice err" role="alert"><span></span><button data-act="retry">Opnieuw proberen</button><button data-open="settings">Instellingen</button></div>');
   $('banners').innerHTML = banners.join('');
-  if (error) $('banners').querySelector('.err span').textContent = error;
+  if (error) $('banners').querySelector('.err[role="alert"] span').textContent = error;
 
   if (!data) { for (const id of ['stats', 'hero', 'split', 'tripsWrap', 'chargesWrap']) $(id).innerHTML = ''; return; }
 
@@ -138,7 +158,7 @@ function render() {
   $('chargesWrap').innerHTML = `<summary>Laadbeurten<small class="num">${r.chargeRows.length}${nFree ? ` · ${nFree} gratis` : ''}</small></summary><ul class="charges">${r.chargeRows.map((c) => {
     const was = pricePerKwh(c, cfg.home ? Number(cfg.home.replace(',', '.')) : null); // prijs als hij gefactureerd wordt
     const info = c.free ? 'niet gefactureerd' : was == null ? '<span class="tag warn">prijs ontbreekt</span>' : `${eur(c.cost ?? was * c.energyKwh)} · ${eur(was)}/kWh`;
-    return `<li data-at="${c.at}"><div><b>${cdtf.format(c.at)}</b>${c.cost == null ? '<span class="tag">thuis</span>' : ''}<small class="num">${nr(c.energyKwh)} kWh · ${info}</small></div>
+    return `<li data-at="${c.at}"><div><b>${cdtf.format(c.at)}</b>${c.cost == null && !c.supercharger ? '<span class="tag">thuis</span>' : ''}<small class="num">${nr(c.energyKwh)} kWh · ${info}</small></div>
       <label class="free" for="c${c.at}"><span>Gratis</span><input type="checkbox" role="switch" id="c${c.at}"${c.free ? ' checked' : ''}><i></i></label></li>`;
   }).join('') || '<li><small>Geen laadbeurten.</small></li>'}</ul>`;
 
@@ -202,8 +222,7 @@ document.addEventListener('click', (e) => {
   if (t.id === 'next') { ym = ym.m === 11 ? { y: ym.y + 1, m: 0 } : { y: ym.y, m: ym.m + 1 }; load(); }
   if (t.id === 'settle') {
     const k = monthKey();
-    if (settled[k]) delete settled[k]; else settled[k] = { amount: settlement(splitCosts(data, params())).amount, at: Date.now() };
-    store.set('settled', settled); render();
+    save('settled', settled, k, settled[k] ? null : { amount: settlement(splitCosts(data, params())).amount, at: Date.now() }); render();
   }
   if (t.id === 'settingsBtn' || t.dataset.open === 'settings') openSettings();
 });
@@ -213,46 +232,59 @@ $('tripsWrap').addEventListener('change', (e) => {
   if (!li) return;
   const at = li.dataset.at;
   const row = splitCosts(data, { range: range() }).rows.find((x) => String(x.at) === at);
-  if (e.target.value === row?.detected) delete overrides[at]; else overrides[at] = e.target.value;
-  store.set('overrides', overrides); render();
+  save('overrides', overrides, at, e.target.value === row?.detected ? null : e.target.value); render();
 });
 
 $('chargesWrap').addEventListener('change', (e) => {
   const li = e.target.closest('li[data-at]');
   if (!li) return;
-  if (e.target.checked) freeCharges[li.dataset.at] = true; else delete freeCharges[li.dataset.at];
-  store.set('freeCharges', freeCharges); render();
+  save('freeCharges', freeCharges, li.dataset.at, e.target.checked ? true : null); render();
 });
 
 // Instellingen
 const sheet = $('sheet');
+const when = new Intl.DateTimeFormat('nl-BE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 function openSettings() {
-  $('token').value = cfg.token; $('vin').value = cfg.vin; $('cap').value = cfg.cap; $('home').value = cfg.home;
+  $('url').value = server.url; $('key').value = server.key; $('cap').value = cfg.cap; $('home').value = cfg.home;
   $('rawout').textContent = ''; $('formErr').textContent = '';
   $('th-' + theme).checked = true;
+  $('carTools').hidden = isDemo();
+  const st = data?.status;
+  $('carStatus').textContent = !st?.linked ? 'Je Tesla is nog niet gekoppeld.' : `Tesla gekoppeld${st.seen ? ` · laatste meting ${when.format(st.seen)}` : ''} · ${st.polls?.n ?? 0} metingen in de laatste maand`;
+  $('link').textContent = st?.linked ? 'Opnieuw koppelen' : 'Koppel Tesla';
   sheet.showModal();
 }
 document.querySelectorAll('input[name="theme"]').forEach((i) => i.addEventListener('change', () => {
   theme = i.value; store.set('theme', theme); applyTheme();
 }));
-$('settingsForm').addEventListener('submit', (e) => {
+$('settingsForm').addEventListener('submit', async (e) => {
   if (e.submitter?.value === 'cancel') return;
-  const token = $('token').value.trim(), vin = $('vin').value.trim();
-  if (Boolean(token) !== Boolean(vin)) { // half ingevuld: venster blijft open
-    e.preventDefault();
-    $('formErr').textContent = token ? 'Vul ook de VIN in.' : 'Vul ook het Tessie-token in.';
-    $(token ? 'vin' : 'token').focus();
-    return;
-  }
-  cfg = { token, vin, cap: $('cap').value.trim() || String(DEFAULT_CAPACITY_KWH), home: $('home').value.trim() };
-  store.set('cfg', cfg); load();
+  const fail = (id, msg) => { e.preventDefault(); $('formErr').textContent = msg; $(id).focus(); }; // venster blijft open
+  let url = $('url').value.trim().replace(/\/+$/, '');
+  const key = $('key').value.trim();
+  if (url && !/^https?:/.test(url)) url = `https://${url}`;
+  if (Boolean(url) !== Boolean(key)) return fail(key ? 'url' : 'key', key ? 'Vul ook het serveradres in.' : 'Vul ook je sleutel in.');
+  if (url && !(URL.canParse(url) && url.startsWith('https://'))) return fail('url', 'Dit serveradres klopt niet.');
+  const same = url === server.url && key === server.key;
+  const next = { cap: $('cap').value.trim() || DEFAULT_CFG.cap, home: $('home').value.trim() };
+  const changed = Object.keys(next).filter((k) => next[k] !== cfg[k]);
+  server = { url, key };
+  store.set('server', server);
+  if (!same) { data = null; overrides = store.get('overrides', {}); freeCharges = store.get('freeCharges', {}); settled = store.get('settled', {}); }
+  for (const k of changed) await save('cfg', cfg, k, next[k]);
+  if (!error) load();
 });
-$('raw').addEventListener('click', async () => {
-  const { from, to } = range();
-  $('rawout').textContent = 'Bezig…';
-  try { $('rawout').textContent = JSON.stringify(await fetchRaw({ token: $('token').value.trim(), vin: $('vin').value.trim(), from, to }), null, 1).slice(0, 5000); }
-  catch (err) { $('rawout').textContent = err.message; }
-});
+async function tool(btn, fn) {
+  btn.disabled = true; $('formErr').textContent = '';
+  try { await fn(); } catch (err) { $('formErr').textContent = err.message; }
+  btn.disabled = false;
+}
+$('link').addEventListener('click', (e) => tool(e.target, async () => { location.href = (await connectTesla(server)).url; }));
+$('sync').addEventListener('click', (e) => tool(e.target, async () => { const r = await syncCharges(server); $('rawout').textContent = `${r.saved} Supercharger-beurten opgehaald.`; load(); }));
+$('raw').addEventListener('click', (e) => tool(e.target, async () => { $('rawout').textContent = JSON.stringify(await fetchRaw(server), null, 1); }));
+
+// Terug in de app: toon meteen nieuwe ritten en aanpassingen van het andere toestel
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !isDemo() && !sheet.open) load(); });
 
 load();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

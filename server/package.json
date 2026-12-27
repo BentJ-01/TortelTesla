@@ -1,0 +1,14 @@
+{
+  "name": "laadkosten-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "miniflare": "^5.20261217.1",
+    "wrangler": "^4.177.0"
+  }
+}

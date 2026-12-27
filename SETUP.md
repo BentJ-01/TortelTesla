@@ -1,0 +1,58 @@
+# Instellen
+
+Plak sleutels en tokens nooit in een chat of in een bestand in deze repo. Ze horen alleen bij GitHub Secrets.
+
+## 1. Cloudflare
+
+1. Maak een gratis account op https://dash.cloudflare.com/sign-up.
+2. Open één keer **Workers & Pages**. Je krijgt of kiest daar je adres `….workers.dev`.
+3. Ga naar **My Profile → API Tokens → Create Token** en kies de sjabloon **Edit Cloudflare Workers**. Kopieer het token.
+
+## 2. GitHub Secrets
+
+In de repo: **Settings → Secrets and variables → Actions → New repository secret**.
+
+| Naam | Waarde |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | het token van stap 1 |
+| `KEY_BENT` | een lang willekeurig wachtwoord (minstens 20 tekens) |
+| `KEY_HANNAH` | een ander lang willekeurig wachtwoord |
+
+Bewaar de twee sleutels in je wachtwoordmanager. Je hebt ze nodig in de app en op de telefoons.
+
+Start daarna **Actions → Server naar Cloudflare → Run workflow**. In het logboek staat het serveradres, bv. `https://laadkosten.jouwnaam.workers.dev`.
+
+## 3. Tesla
+
+1. Log in op https://developer.tesla.com met het Tesla-account waar de auto op staat en maak een app aan.
+2. Vul in (vervang door je eigen serveradres):
+   - Type toegang: **Authorization Code and Machine-to-Machine**
+   - Allowed Origin: `https://laadkosten.jouwnaam.workers.dev`
+   - Allowed Redirect URI: `https://laadkosten.jouwnaam.workers.dev/tesla/callback`
+   - Rechten: **Vehicle Information**, **Vehicle Location**, **Vehicle Charging Management**
+3. Stel een **uitgavenlimiet** in.
+4. Zet de Client ID en het Client Secret in GitHub als `TESLA_CLIENT_ID` en `TESLA_CLIENT_SECRET`, en start de workflow opnieuw.
+
+Het laadrecht is nodig om de laadhistoriek te lezen. De server gebruikt het niet om de auto te bedienen.
+
+## 4. De app
+
+Op elke telefoon, bij Instellingen: vul het serveradres en je **eigen** sleutel in en sla op.
+Bent opent daarna Instellingen opnieuw en tikt op **Koppel Tesla**. Dat hoeft maar één keer.
+
+## 5. Het startsein
+
+Beide telefoons sturen bij het verbinden met de auto:
+
+- Adres: `https://laadkosten.jouwnaam.workers.dev/start`
+- Methode: `POST`
+- Header: `Authorization` met waarde `Bearer JOUW_SLEUTEL`
+
+**Pixel (MacroDroid):** nieuwe macro. Trigger: *Bluetooth-gebeurtenis → apparaat verbonden → de Tesla*. Actie: *HTTP-verzoek* met de gegevens hierboven. Zet batterijoptimalisatie voor MacroDroid uit.
+
+**iPhone (Opdrachten):** *Automatisering → Nieuw → Bluetooth → de Tesla → Voer direct uit*. Actie: *Haal inhoud op van URL* met de gegevens hierboven.
+
+## 6. Eerste test
+
+Rijd elk één rit van minstens een paar kilometer. Ongeveer 10 minuten na het parkeren staat de rit in de app.
+Na een Supercharger-beurt: Instellingen → **Laadbeurten ophalen**, en controleer kWh en bedrag met de Tesla-app.

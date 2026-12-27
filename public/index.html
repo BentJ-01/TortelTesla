@@ -47,17 +47,23 @@
         <input type="radio" name="theme" id="th-dark" value="dark"><label for="th-dark">Donker</label>
       </div>
     </fieldset>
-    <label class="field" for="token">Tessie-token<input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="formErr"></label>
-    <label class="field" for="vin">VIN van de Tesla<input id="vin" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="formErr"></label>
+    <label class="field" for="url">Serveradres<input id="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="laadkosten.….workers.dev" aria-describedby="formErr"></label>
+    <label class="field" for="key">Jouw sleutel<input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="formErr"></label>
     <div class="row">
       <label class="field" for="cap">Accu (kWh)<input id="cap" inputmode="decimal"></label>
       <label class="field" for="home">Thuisprijs (€/kWh)<input id="home" inputmode="decimal" placeholder="optioneel"></label>
     </div>
-    <p class="privacy">Alles blijft op dit toestel. Zonder token zie je demo-data.</p>
+    <div id="carTools">
+      <p class="privacy" id="carStatus"></p>
+      <div class="actions">
+        <button type="button" class="btn" id="link">Koppel Tesla</button>
+        <button type="button" class="btn" id="sync">Laadbeurten ophalen</button>
+        <button type="button" class="btn" id="raw">Ruwe data</button>
+      </div>
+    </div>
     <pre id="rawout"></pre>
     <p class="form-err" id="formErr" role="alert"></p>
     <div class="actions">
-      <button type="button" class="btn" id="raw">Ruwe data</button>
       <button class="btn" value="cancel" formnovalidate>Sluiten</button>
       <button class="btn primary" value="save">Opslaan</button>
     </div>

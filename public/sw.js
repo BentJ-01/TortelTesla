@@ -1,5 +1,5 @@
-const CACHE = 'laadkosten-v12';
-const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'avatars/bent.svg', 'avatars/hannah.webp', 'app.css', 'js/app.js', 'js/split.js', 'js/tessie.js', 'sample.json'];
+const CACHE = 'laadkosten-v13';
+const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'avatars/bent.svg', 'avatars/hannah.webp', 'app.css', 'js/app.js', 'js/split.js', 'js/api.js', 'sample.json'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -7,7 +7,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
-// Alleen eigen bestanden cachen; Tessie-API-calls nooit (bevatten het token).
+// Alleen eigen bestanden cachen; antwoorden van de server nooit.
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;

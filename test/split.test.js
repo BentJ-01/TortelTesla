@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { shortPlace } from '../public/js/tessie.js';
 import { splitCosts, settlement, canonicalDriver } from '../public/js/split.js';
 
 const charges = [{ at: 0, energyKwh: 50, cost: 20 }, { at: 100, energyKwh: 40, cost: 22 }];
@@ -52,13 +51,6 @@ test('profielnamen worden herkend', () => {
   assert.equal(canonicalDriver('Gast'), null);
 });
 
-test('korte plaatsnaam uit adres of opgeslagen naam', () => {
-  assert.equal(shortPlace('Thuis', 'Kerkstraat 1, 2350 Vosselaar, België'), 'Thuis');
-  assert.equal(shortPlace(null, 'Kerkstraat 1, 2350 Vosselaar, België'), 'Vosselaar');
-  assert.equal(shortPlace(null, 'Rue X 5, Brussels'), 'Brussels');
-  assert.equal(shortPlace(null, null), null);
-});
-
 test('gratis laadbeurt: ritten erna kosten niets en tellen niet mee als gefactureerd', () => {
   const ch = [{ at: 0, energyKwh: 50, cost: 20 }, { at: 100, energyKwh: 30, cost: null }];
   const dr = [d(10, 'Bent', 80, 60), d(110, 'Hannah', 60, 40)];
@@ -75,4 +67,9 @@ test('telt ritten en km per persoon, alleen in de gekozen maand', () => {
   const r = splitCosts({ charges, drives: [d(10, 'Bent', 80, 70), d(20, 'Bent', 70, 60), d(30, 'Samen', 60, 50), d(40, null, 50, 45), d(500, 'Hannah', 45, 40)] }, { range: { from: 0, to: 100 } });
   const n = (k) => [r.totals[k].drives, r.totals[k].km];
   assert.deepEqual([n('Bent'), n('Hannah'), n('Samen'), n('Onbekend')], [[2, 20], [0, 0], [1, 10], [1, 10]]);
+});
+
+test('Supercharger zonder factuur krijgt niet de thuisprijs', () => {
+  const r = splitCosts({ charges: [charges[0], { at: 5, energyKwh: 30, cost: null, supercharger: true }], drives: [d(10, 'Bent', 80, 60)] }, { homePrice: 0.1 });
+  close(r.rows[0].price, 0.4); close(r.actual, 20);
 });

@@ -1,0 +1,132 @@
+// Draait de echte Worker in workerd, met een nagebootste Tesla.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { Miniflare, Response, convertV4MiniflareOptions } from 'miniflare';
+
+const BENT = 'b'.repeat(32), HANNAH = 'h'.repeat(32), SITE = 'https://bentj-01.github.io';
+const car = { odo: 1000, soc: 80, shift: null, asleep: false, present: false };
+const seen = { refresh: 0, registered: null, bodies: [] };
+let history = [];
+let mf;
+
+async function fakeTesla(req) {
+  const u = new URL(req.url);
+  if (u.pathname.endsWith('/token')) {
+    const b = new URLSearchParams(await req.text());
+    if (b.get('grant_type') === 'refresh_token') seen.refresh++;
+    if (b.get('code') === 'fout') return new Response('{}', { status: 400 });
+    return Response.json({ access_token: 'toegang', refresh_token: `r${seen.refresh}`, expires_in: 301 }); // verloopt na 1 s
+  }
+  if (req.headers.get('authorization') !== 'Bearer toegang') return new Response('{}', { status: 401 });
+  if (u.pathname === '/api/1/partner_accounts') { seen.registered = (await req.json()).domain; return Response.json({}); }
+  if (u.pathname === '/api/1/vehicles') return Response.json({ response: [{ vin: 'GEHEIMVIN' }] });
+  if (u.pathname.endsWith('/vehicle_data')) {
+    if (car.asleep) return new Response('{}', { status: 408 });
+    return Response.json({ response: {
+      charge_state: { battery_level: car.soc, battery_range: car.soc * 3, charging_state: 'Disconnected', charge_energy_added: 0 },
+      drive_state: { shift_state: car.shift, latitude: 51.309, longitude: 4.89 },
+      vehicle_state: { odometer: car.odo / 1.609344, is_user_present: car.present } } });
+  }
+  if (u.pathname === '/api/1/dx/charging/history') return Response.json({ data: history });
+  return new Response('{}', { status: 404 });
+}
+const api = (method, path, { key = BENT, body } = {}) => mf.dispatchFetch('https://laadkosten.test' + path, { method, headers: key ? { authorization: `Bearer ${key}` } : {}, body: body && JSON.stringify(body) });
+const data = async () => (await api('GET', `/data?from=${Date.now() - 864e5}&to=${Date.now() + 864e5}`)).json();
+async function until(fn) {
+  for (let i = 0; i < 60; i++) { const v = await fn(); if (v) return v; await new Promise((r) => setTimeout(r, 200)); }
+  assert.fail('duurde te lang');
+}
+
+before(async () => {
+  const out = await build({ entryPoints: [fileURLToPath(new URL('../src/index.js', import.meta.url))], bundle: true, format: 'esm', write: false, external: ['cloudflare:workers'] });
+  mf = new Miniflare(convertV4MiniflareOptions({
+    modules: true, script: out.outputFiles[0].text, compatibilityDate: '2026-10-01',
+    durableObjects: { CAR: { className: 'Car', useSQLite: true } },
+    bindings: { APP_ORIGIN: SITE, POLL_SECONDS: '1', MAX_POLLS_PER_MONTH: '4000', KEY_BENT: BENT, KEY_HANNAH: HANNAH, TESLA_CLIENT_ID: 'id', TESLA_CLIENT_SECRET: 'geheim' },
+    outboundService: fakeTesla,
+  }));
+  await mf.ready;
+});
+after(() => mf?.dispose());
+
+test('zonder juiste sleutel kom je nergens', async () => {
+  for (const [m, p] of [['GET', '/data?from=1&to=2'], ['POST', '/start'], ['GET', '/raw'], ['POST', '/sync'], ['PUT', '/pref'], ['POST', '/tesla/connect']]) {
+    assert.equal((await api(m, p, { key: null })).status, 401);
+    assert.equal((await api(m, p, { key: 'x'.repeat(32) })).status, 401);
+  }
+});
+
+test('CORS laat de app toe, en alleen die', async () => {
+  const r = await api('OPTIONS', '/data', { key: null });
+  assert.equal(r.status, 204);
+  assert.equal(r.headers.get('access-control-allow-origin'), SITE);
+});
+
+test('publieke sleutel is geldig en blijft dezelfde', async () => {
+  const path = '/.well-known/appspecific/com.tesla.3p.public-key.pem';
+  const a = await (await api('GET', path, { key: null })).text();
+  const { createPublicKey } = await import('node:crypto');
+  assert.equal(createPublicKey(a).asymmetricKeyDetails.namedCurve, 'prime256v1');
+  assert.equal(await (await api('GET', path, { key: null })).text(), a);
+});
+
+test('koppelen: domein geregistreerd, state gecontroleerd', async () => {
+  const { url } = await (await api('POST', '/tesla/connect')).json();
+  const u = new URL(url);
+  assert.equal(seen.registered, 'laadkosten.test');
+  assert.equal(u.searchParams.get('redirect_uri'), 'https://laadkosten.test/tesla/callback');
+  assert.equal((await api('GET', '/tesla/callback?state=fout&code=x', { key: null })).status, 400);
+  assert.equal((await data()).status.linked, false);
+  const cb = `/tesla/callback?state=${u.searchParams.get('state')}&code=x`;
+  assert.equal((await api('GET', cb, { key: null })).status, 200);
+  assert.equal((await api('GET', cb, { key: null })).status, 400); // maar één keer bruikbaar
+  assert.equal((await data()).status.linked, true);
+});
+
+test('volledige rit via signaal, wekker en slapende auto', async () => {
+  car.asleep = true;
+  assert.deepEqual(await (await api('POST', '/start', { key: HANNAH })).json(), { ok: true, driver: 'Hannah' });
+  await new Promise((r) => setTimeout(r, 1200));
+  Object.assign(car, { asleep: false, shift: 'D', present: true });
+  await until(async () => (await data()).status.seen);
+  Object.assign(car, { odo: 1012, soc: 77, shift: 'P', present: false });
+  const d = await until(async () => { const x = await data(); return x.drives.length && x; });
+  assert.equal(d.drives[0].driver, 'Hannah');
+  assert.ok(Math.abs(d.drives[0].km - 12) < 0.01);
+  assert.ok(Math.abs(d.drives[0].energyKwh - 2.25) < 0.01);
+  assert.equal(d.drives[0].to, 'Vosselaar');
+  assert.equal(d.status.tracking, false);
+  assert.equal(d.status.error, null);
+  assert.ok(seen.refresh > 0);
+  const n = d.status.polls.n;
+  await new Promise((r) => setTimeout(r, 2200));
+  assert.equal((await data()).status.polls.n, n); // stilstand kost niets
+});
+
+test('Supercharger-beurten ophalen, zonder dubbels', async () => {
+  const at = Date.now() - 36e5;
+  history = [{ sessionId: 7, chargeStartDateTime: new Date(at).toISOString(), chargeStopDateTime: new Date(at + 18e5).toISOString(), siteLocationName: 'Antwerpen', fees: [{ feeType: 'CHARGING', uom: 'kwh', usageBase: 40, totalDue: 18, currencyCode: 'EUR' }, { feeType: 'PARKING', uom: 'min', usageBase: 0, totalDue: 0 }] }, { fees: null }];
+  assert.deepEqual(await (await api('POST', '/sync')).json(), { found: 2, saved: 1 });
+  await api('POST', '/sync');
+  const { charges } = await data();
+  assert.equal(charges.length, 1);
+  assert.deepEqual([charges[0].energyKwh, charges[0].cost], [40, 18]);
+});
+
+test('aanpassingen zijn gedeeld en worden gecontroleerd', async () => {
+  const put = (kind, key, value, key2 = BENT) => api('PUT', '/pref', { key: key2, body: { kind, key, value } });
+  assert.equal((await put('overrides', '123', 'Samen')).status, 200);
+  assert.equal((await put('settled', '2026-12', { amount: 5, at: 1 }, HANNAH)).status, 200);
+  assert.deepEqual((await data()).prefs, { overrides: { 123: 'Samen' }, freeCharges: {}, settled: { '2026-12': { amount: 5, at: 1 } }, cfg: {} });
+  assert.equal((await put('overrides', '123', null)).status, 200);
+  assert.deepEqual((await data()).prefs.overrides, {});
+  for (const bad of [['overrides', '1', 'Piet'], ['constructor', '1', 'x'], ['tokens', 'a', 'b'], [undefined, undefined, undefined]]) assert.equal((await put(...bad)).status, 400);
+});
+
+test('ruwe data verklapt geen VIN of locatie', async () => {
+  const t = await (await api('GET', '/raw')).text();
+  assert.match(t, /battery_level/);
+  assert.doesNotMatch(t, /GEHEIMVIN|51\.309|Antwerpen|toegang/);
+});

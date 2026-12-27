@@ -216,3 +216,6 @@ dialog::backdrop { background: rgba(0, 0, 0, .5); }
 .st-n b { font-size: 1.25rem; letter-spacing: -.02em; } .st-n span { color: var(--muted); }
 .st-bar { height: 8px; margin-top: 10px; border-radius: 99px; background: var(--surface); overflow: hidden; }
 .st-bar i { display: block; height: 100%; border-radius: 99px; background: var(--c); }
+#carTools .privacy { margin-bottom: 10px; }
+#carTools .btn { min-height: 44px; padding: 0 16px; font-size: .9rem; }
+.btn:disabled { opacity: .5; }

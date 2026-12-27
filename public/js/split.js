@@ -7,7 +7,7 @@ export const PARTNER = 'Hannah';
 export const SHARED = 'Samen';
 export const DEFAULT_CAPACITY_KWH = 75;
 
-/** Zet een Tessie-profielnaam om naar Bent/Hannah, of null als we het niet herkennen. */
+/** Zet een bestuurdersnaam om naar Bent/Hannah, of null als we het niet herkennen. */
 export function canonicalDriver(raw) {
   if (!raw) return null;
   const s = String(raw).trim().toLowerCase();
@@ -19,6 +19,7 @@ export function canonicalDriver(raw) {
 
 export function pricePerKwh(charge, homePrice) {
   if (charge.energyKwh > 0 && charge.cost != null) return charge.cost / charge.energyKwh;
+  if (charge.supercharger) return null; // factuur nog niet binnen
   return homePrice ?? null; // thuisladen zonder kosten: vaste prijs uit instellingen
 }
 
@@ -32,7 +33,7 @@ const inRange = (t, r) => !r || (t >= r.from && t < r.to);
 const blank = () => ({ km: 0, kwh: 0, cost: 0, drives: 0 });
 
 /**
- * @param {{charges: Array, drives: Array}} data  genormaliseerd (zie tessie.js)
+ * @param {{charges: Array, drives: Array}} data  genormaliseerd (zie server/)
  * @param {{capacityKwh?: number, homePrice?: number|null, overrides?: Record<string,string>, range?: {from:number,to:number}}} opts
  */
 export function splitCosts({ charges, drives }, opts = {}) {
@@ -65,7 +66,7 @@ export function splitCosts({ charges, drives }, opts = {}) {
     [PARTNER]: totals[PARTNER].cost + totals[SHARED].cost / 2,
   };
   const monthCharges = chargeRows.filter((c) => inRange(c.at, range));
-  const actual = monthCharges.reduce((s, c) => s + (c.free ? 0 : (c.cost ?? c.energyKwh * (homePrice ?? 0))), 0); // alleen gefactureerd
+  const actual = monthCharges.reduce((s, c) => s + (c.free ? 0 : (c.cost ?? c.energyKwh * (c.price ?? 0))), 0); // alleen gefactureerd
   return {
     rows, totals, perPerson,
     allocated: perPerson[OWNER] + perPerson[PARTNER],
