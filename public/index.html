@@ -23,8 +23,13 @@
       <button class="icon-btn" id="settingsBtn" aria-label="Instellingen"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
     </div>
   </header>
+  <div class="tabs" role="group" aria-label="Weergave kiezen">
+    <button type="button" data-tab="costs" aria-pressed="true">Kosten</button>
+    <button type="button" data-tab="stats" aria-pressed="false">Overzicht</button>
+  </div>
   <div id="banners"></div>
   <div id="sr" class="sr" role="status" aria-live="polite"></div>
+  <section id="stats" aria-label="Ritten en kilometers per persoon" hidden></section>
   <section id="hero" class="hero" aria-label="Afrekening"></section>
   <section id="split" aria-label="Verdeling"></section>
   <details id="chargesWrap" class="fold"></details>

@@ -20,6 +20,7 @@ let overrides = store.get('overrides', {}); // { [rit-starttijd]: 'Bent' | 'Hann
 let freeCharges = store.get('freeCharges', {}); // { [laadbeurt-starttijd]: true } = gratis
 let settled = store.get('settled', {}); // { '2026-12': { amount, at } }
 let theme = store.get('theme', 'system');
+let tab = 'costs';
 let data = null;
 let error = null;
 let lastAmount = null;
@@ -97,12 +98,13 @@ function render() {
   $('banners').innerHTML = banners.join('');
   if (error) $('banners').querySelector('.err span').textContent = error;
 
-  if (!data) { for (const id of ['hero', 'split', 'tripsWrap', 'chargesWrap']) $(id).innerHTML = ''; return; }
+  if (!data) { for (const id of ['stats', 'hero', 'split', 'tripsWrap', 'chargesWrap']) $(id).innerHTML = ''; return; }
 
   const r = splitCosts(data, params());
   const st = settlement(r);
   const done = settled[monthKey()];
   const own = (n) => r.totals[n].cost;
+  renderStats(r);
   const stale = done && Math.abs(done.amount - st.amount) > 0.005;
   const equal = st.amount < 0.005;
 
@@ -159,6 +161,31 @@ function render() {
     (trips.length ? `<ul class="trips">${trips.join('')}</ul>` : '<p class="empty">Nog geen ritten in deze maand.</p>');
 }
 
+// Overzicht: aantal ritten en kilometers per persoon in de gekozen maand
+const trips = (n) => `${n} ${n === 1 ? 'rit' : 'ritten'}`;
+function renderStats(r) {
+  const all = Object.values(r.totals);
+  const km = all.reduce((s, t) => s + t.km, 0);
+  const max = Math.max(...all.map((t) => t.km));
+  const row = (name, avatar, label) => {
+    const t = r.totals[name];
+    return `<li class="p-${name.toLowerCase()}">${avatar}<div class="st"><span class="sr">${label}: </span>
+      <div class="st-n num"><b>${nr(t.km, 0)} km</b><span>${trips(t.drives)}</span></div>
+      <div class="st-bar" aria-hidden="true"><i style="width:${max > 0 ? (t.km / max) * 100 : 0}%"></i></div></div></li>`;
+  };
+  $('stats').innerHTML = `
+    <div class="amount num">${nr(km, 0)}<small> km</small></div>
+    <p class="sub">${trips(r.rows.length)}</p>
+    <ul class="people">${row(OWNER, mii(OWNER), OWNER)}${row(PARTNER, mii(PARTNER), PARTNER)}${row(SHARED, pair(), SHARED)}${r.unassigned ? row('Onbekend', '<span class="mii ph" aria-hidden="true">?</span>', 'Nog geen bestuurder') : ''}</ul>`;
+}
+
+function showTab(name) {
+  tab = name;
+  document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
+  $('stats').hidden = tab !== 'stats';
+  for (const id of ['hero', 'split', 'chargesWrap', 'tripsWrap']) $(id).hidden = tab !== 'costs';
+}
+
 // Gebeurtenissen
 document.addEventListener('click', (e) => {
   const t = e.target.closest('button');
@@ -169,6 +196,7 @@ document.addEventListener('click', (e) => {
     t.setAttribute('aria-expanded', li.classList.contains('open'));
     return;
   }
+  if (t.dataset.tab) showTab(t.dataset.tab);
   if (t.dataset.act === 'retry') load();
   if (t.id === 'prev') { ym = ym.m === 0 ? { y: ym.y - 1, m: 11 } : { y: ym.y, m: ym.m - 1 }; load(); }
   if (t.id === 'next') { ym = ym.m === 11 ? { y: ym.y + 1, m: 0 } : { y: ym.y, m: ym.m + 1 }; load(); }

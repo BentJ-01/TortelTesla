@@ -70,3 +70,9 @@ test('gratis laadbeurt: ritten erna kosten niets en tellen niet mee als gefactur
   const r2 = splitCosts({ charges: ch, drives: dr }, { capacityKwh: 75, homePrice: 0.3 });
   close(r2.actual, 20 + 9);
 });
+
+test('telt ritten en km per persoon, alleen in de gekozen maand', () => {
+  const r = splitCosts({ charges, drives: [d(10, 'Bent', 80, 70), d(20, 'Bent', 70, 60), d(30, 'Samen', 60, 50), d(40, null, 50, 45), d(500, 'Hannah', 45, 40)] }, { range: { from: 0, to: 100 } });
+  const n = (k) => [r.totals[k].drives, r.totals[k].km];
+  assert.deepEqual([n('Bent'), n('Hannah'), n('Samen'), n('Onbekend')], [[2, 20], [0, 0], [1, 10], [1, 10]]);
+});
