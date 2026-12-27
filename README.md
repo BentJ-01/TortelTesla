@@ -1,4 +1,4 @@
-# Laadkosten
+# TortelTesla
 
 Verdeelt Tesla-laadkosten tussen Bent en Hannah: verbruikte kWh per rit × prijs/kWh van de laatste laadbeurt.
 

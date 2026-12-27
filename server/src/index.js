@@ -9,7 +9,7 @@ const KEY_PATH = '/.well-known/appspecific/com.tesla.3p.public-key.pem';
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const page = (text, status = 200) => new Response(
-  `<!DOCTYPE html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Laadkosten</title><body style="font:18px system-ui;max-width:28em;margin:20vh auto;padding:0 20px"><p>${text}</p>`,
+  `<!DOCTYPE html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TortelTesla</title><body style="font:18px system-ui;max-width:28em;margin:20vh auto;padding:0 20px"><p>${text}</p>`,
   { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 
 const escapeHtml = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
