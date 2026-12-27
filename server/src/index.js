@@ -12,6 +12,8 @@ const page = (text, status = 200) => new Response(
   `<!DOCTYPE html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Laadkosten</title><body style="font:18px system-ui;max-width:28em;margin:20vh auto;padding:0 20px"><p>${text}</p>`,
   { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 
+const escapeHtml = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 async function sameKey(a, b) {
   const h = (x) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(x));
   return crypto.subtle.timingSafeEqual(await h(a), await h(b));
@@ -29,8 +31,8 @@ export default {
     const car = env.CAR.getByName('car');
     if (req.method === 'GET' && url.pathname === KEY_PATH) return new Response(await car.publicKey(), { headers: { 'content-type': 'application/x-pem-file' } });
     if (req.method === 'GET' && url.pathname === '/tesla/callback') {
-      const ok = await car.finishLogin(url.searchParams.get('state'), url.searchParams.get('code'), `${url.origin}/tesla/callback`);
-      return ok ? page('Gelukt, de auto is gekoppeld. Je mag dit venster sluiten.') : page('Koppelen is niet gelukt. Start opnieuw vanuit de app.', 400);
+      const error = await car.finishLogin(url.searchParams.get('state'), url.searchParams.get('code'), `${url.origin}/tesla/callback`);
+      return error ? page(`Koppelen is niet gelukt. ${escapeHtml(error)} Start opnieuw vanuit de app.`, 400) : page('Gelukt, de auto is gekoppeld. Je mag dit venster sluiten.');
     }
 
     const cors = { 'access-control-allow-origin': env.APP_ORIGIN, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT', 'access-control-max-age': '86400', vary: 'origin' };
@@ -113,15 +115,16 @@ export class Car extends DurableObject {
         await tesla.registerDomain(this.env, domain);
         this.put('registered', domain);
       }
-    } catch (e) { return { error: this.explain(e) }; }
+    } catch (e) { return { error: this.explain(e, true) }; }
     const state = crypto.randomUUID();
     this.put('login', { state, until: Date.now() + 15 * 60000 });
     return { url: tesla.authorizeUrl(this.env, `${origin}/tesla/callback`, state) };
   }
+  /** Geeft null terug als het lukt, anders de reden. */
   finishLogin(state, code, redirect) {
     return this.serial(async () => {
       const login = this.get('login');
-      if (!login || !state || !code || state !== login.state || Date.now() > login.until) return false;
+      if (!login || !state || !code || state !== login.state || Date.now() > login.until) return 'De aanmelding is verlopen of al gebruikt.';
       this.put('login', null);
       try {
         this.saveTokens(await tesla.exchangeCode(this.env, code, redirect));
@@ -129,8 +132,8 @@ export class Car extends DurableObject {
         if (!vin) throw new Error('Geen auto gevonden op dit Tesla-account.');
         this.put('vin', vin);
         this.put('error', null);
-        return true;
-      } catch (e) { this.put('error', this.explain(e)); return false; }
+        return null;
+      } catch (e) { return this.explain(e, true); }
     });
   }
   saveTokens(t) {
@@ -143,8 +146,8 @@ export class Car extends DurableObject {
     if (Date.now() >= t.until) this.saveTokens(await tesla.refresh(this.env, t.refresh));
     return this.get('tokens').access;
   }
-  explain(e) {
-    if (e.status === 401) return 'Tesla herkent de koppeling niet meer. Koppel de auto opnieuw.';
+  explain(e, linking = false) {
+    if (e.status === 401 && !linking) return 'Tesla herkent de koppeling niet meer. Koppel de auto opnieuw.';
     if (e.name === 'TimeoutError' || e instanceof TypeError) return 'Tesla is niet bereikbaar.';
     return e.message;
   }

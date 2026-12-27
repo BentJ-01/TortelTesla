@@ -9,18 +9,24 @@ const SCOPES = 'openid offline_access vehicle_device_data vehicle_location vehic
 const KM = 1.609344;
 
 export class TeslaError extends Error {
-  constructor(what, status) { super(`${what}: Tesla antwoordde met fout ${status}.`); this.status = status; }
+  constructor(what, status, detail) { super(`${what}: Tesla antwoordde met fout ${status}${detail ? ` (${detail})` : ''}.`); this.status = status; }
 }
 
-async function call(what, url, init) {
+/** showReason alleen bij koppelen: daar bevat Tesla's uitleg geen VIN of locatie. */
+async function call(what, url, init, showReason = false) {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(25000) });
-  if (!res.ok) { await res.body?.cancel(); throw new TeslaError(what, res.status); } // geen VIN of token in de melding
+  if (!res.ok) {
+    if (!showReason) { await res.body?.cancel(); throw new TeslaError(what, res.status); }
+    const j = await res.json().catch(() => null);
+    const why = j?.error_description || j?.error || j?.message;
+    throw new TeslaError(what, res.status, typeof why === 'string' ? why.slice(0, 200) : null);
+  }
   return res.json();
 }
 
 const token = (body) => call('Aanmelden', TOKEN_URL, {
   method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body),
-});
+}, true);
 const get = (what, path, access) => call(what, API + path, { headers: { authorization: `Bearer ${access}` } });
 
 export function authorizeUrl(env, redirect, state) {
@@ -38,7 +44,7 @@ export async function registerDomain(env, domain) {
   const t = await token({ grant_type: 'client_credentials', client_id: env.TESLA_CLIENT_ID, client_secret: env.TESLA_CLIENT_SECRET, scope: SCOPES, audience: API });
   await call('Domein registreren', `${API}/api/1/partner_accounts`, {
     method: 'POST', headers: { authorization: `Bearer ${t.access_token}`, 'content-type': 'application/json' }, body: JSON.stringify({ domain }),
-  });
+  }, true);
 }
 
 export async function firstVin(access) {

@@ -7,6 +7,7 @@ import { Miniflare, Response, convertV4MiniflareOptions } from 'miniflare';
 
 const BENT = 'b'.repeat(32), HANNAH = 'h'.repeat(32), SITE = 'https://bentj-01.github.io';
 const car = { odo: 1000, soc: 80, shift: null, asleep: false, present: false };
+let deny = null;
 const seen = { refresh: 0, registered: null, bodies: [] };
 let history = [];
 let mf;
@@ -15,6 +16,7 @@ async function fakeTesla(req) {
   const u = new URL(req.url);
   if (u.pathname.endsWith('/token')) {
     const b = new URLSearchParams(await req.text());
+    if (deny) return Response.json({ error: 'invalid_client', error_description: deny }, { status: 401 });
     if (b.get('grant_type') === 'refresh_token') seen.refresh++;
     if (b.get('code') === 'fout') return new Response('{}', { status: 400 });
     return Response.json({ access_token: 'toegang', refresh_token: `r${seen.refresh}`, expires_in: 301 }); // verloopt na 1 s
@@ -70,6 +72,21 @@ test('publieke sleutel is geldig en blijft dezelfde', async () => {
   const { createPublicKey } = await import('node:crypto');
   assert.equal(createPublicKey(a).asymmetricKeyDetails.namedCurve, 'prime256v1');
   assert.equal(await (await api('GET', path, { key: null })).text(), a);
+});
+
+test('koppelen geweigerd: de app toont de reden van Tesla', async () => {
+  deny = 'Client <b>onbekend</b>';
+  const r = await api('POST', '/tesla/connect');
+  assert.equal(r.status, 502);
+  assert.equal((await r.json()).error, 'Aanmelden: Tesla antwoordde met fout 401 (Client <b>onbekend</b>).');
+  deny = null;
+  const { url } = await (await api('POST', '/tesla/connect')).json();
+  deny = 'Code <b>fout</b>';
+  const cb = await api('GET', `/tesla/callback?state=${new URL(url).searchParams.get('state')}&code=x`, { key: null });
+  deny = null;
+  assert.equal(cb.status, 400);
+  const html = await cb.text();
+  assert.match(html, /fout 401/); assert.doesNotMatch(html, /<b>/);
 });
 
 test('koppelen: domein geregistreerd, state gecontroleerd', async () => {
