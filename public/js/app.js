@@ -85,11 +85,14 @@ const mii = (name) => `<img class="mii" src="avatars/${AVATAR_FILE[name.toLowerC
 const pair = () => `<span class="mii-pair">${mii(OWNER)}${mii(PARTNER)}</span>`;
 const face = (name) => (name === SHARED ? pair() : mii(name));
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+/** Icoon uit de sprite in index.html. Met label: staat het icoon in de plaats van tekst, dan leest een schermlezer het label. */
+const ico = (name, label) => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>${label ? `<span class="sr">${label}</span>` : ''}`;
+const iconBtn = (name, label, attrs) => `<button type="button" class="icon-btn" aria-label="${label}" title="${label}" ${attrs}>${ico(name)}</button>`;
+const countTrips = (n) => `<span class="cnt">${ico('car')}${n}<span class="sr"> ${n === 1 ? 'rit' : 'ritten'}</span></span>`;
 const routeText = (x) => {
   if (!x.from && !x.to) return '';
-  return x.from && x.to && x.from !== x.to ? `${esc(x.from)} → ${esc(x.to)}` : `${esc(x.from || x.to)} (rondrit)`;
+  return x.from && x.to && x.from !== x.to ? `${esc(x.from)} → ${esc(x.to)}` : `${esc(x.from || x.to)} ${ico('repeat', 'rondrit')}`;
 };
-const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 
 function countTo(el, to, from) {
   if (reduceMotion.matches || from == null || Math.abs(to - from) < 0.005) { el.textContent = eur(to); return; }
@@ -109,14 +112,15 @@ function render() {
   $('next').disabled = ym.y === current.y && ym.m === current.m;
 
   const banners = [];
-  if (isDemo()) banners.push('<button class="pill" data-open="settings">Demo-data · koppel de server</button>');
+  const pill = (icon, text) => `<button type="button" class="pill" data-open="settings">${ico(icon)}${text}${ico('chevron-right')}</button>`;
+  const notice = (text, attrs, retry) => `<div class="notice"${attrs}>${ico('triangle-alert')}<span>${esc(text)}</span>${retry ? iconBtn('refresh-cw', 'Opnieuw proberen', 'data-act="retry"') : ''}${iconBtn('sliders-horizontal', 'Instellingen', 'data-open="settings"')}</div>`;
+  if (isDemo()) banners.push(pill('server', 'Demo-data · verbinden'));
   const st0 = data?.status;
-  if (st0 && !st0.linked) banners.push('<button class="pill" data-open="settings">Koppel je Tesla om te starten</button>');
-  else if (st0?.tracking) banners.push('<span class="pill">Rit bezig</span>');
-  if (st0?.linked && st0.error && !error) banners.push(`<div class="notice err"><span>${esc(st0.error)}</span><button data-open="settings">Instellingen</button></div>`);
-  if (error) banners.push('<div class="notice err" role="alert"><span></span><button data-act="retry">Opnieuw proberen</button><button data-open="settings">Instellingen</button></div>');
+  if (st0 && !st0.linked) banners.push(pill('link', 'Koppel je Tesla'));
+  else if (st0?.tracking) banners.push(`<span class="pill live">${ico('car')}Rit bezig</span>`);
+  if (st0?.linked && st0.error && !error) banners.push(notice(st0.error, ''));
+  if (error) banners.push(notice(error, ' role="alert"', true));
   $('banners').innerHTML = banners.join('');
-  if (error) $('banners').querySelector('.err[role="alert"] span').textContent = error;
 
   if (!data) { for (const id of ['stats', 'hero', 'split', 'tripsWrap', 'chargesWrap']) $(id).innerHTML = ''; return; }
 
@@ -126,13 +130,18 @@ function render() {
   renderStats(r);
   const equal = st.amount < 0.005;
 
+  // Nog te doen: korte vraag met aantal, de volledige zin staat in het label
+  const chip = (act, icon, text, n, label) => `<button type="button" class="alert" data-act="${act}" aria-label="${label}" title="${label}">${ico(icon)}${text}<b class="num">${n}</b></button>`;
+  const todo = [];
+  if (r.unassigned) todo.push(chip('who', 'circle-help', 'Wie reed?', r.unassigned, `${r.unassigned} ${r.unassigned === 1 ? 'rit wacht' : 'ritten wachten'} op een bestuurder, ${eur(r.unassignedCost)} niet meegeteld`));
+  if (r.missing) todo.push(chip('charges', 'receipt-euro', 'Bedrag?', r.missing, `${r.missing === 1 ? 'Bedrag van 1 laadbeurt ontbreekt' : `Bedrag van ${r.missing} laadbeurten ontbreekt`}, invullen`));
+
   // Bedrag
   $('hero').innerHTML = `
-    <div class="flow">${mii(PARTNER)}${equal ? '<span class="eq">=</span>' : arrow}${mii(OWNER)}<span class="sr">${equal ? 'Alles is gelijk' : `${PARTNER} betaalt ${OWNER}`}</span></div>
+    <div class="flow">${mii(PARTNER)}${equal ? '<span class="eq">=</span>' : ico('arrow-right')}${mii(OWNER)}<span class="sr">${equal ? 'Alles is gelijk' : `${PARTNER} betaalt ${OWNER}`}</span></div>
     <div class="amount num" aria-hidden="true">${eur(lastAmount ?? st.amount)}</div>
     <p class="sub"><span class="inl">${mii(PARTNER)} ${eur(own(PARTNER))}</span> + <span class="inl">½ ${pair()} ${eur(own(SHARED) / 2)}</span></p>
-    ${r.unassigned ? `<p class="alert">${r.unassigned} ${r.unassigned === 1 ? 'rit wacht' : 'ritten wachten'} op een bestuurder · ${eur(r.unassignedCost)} niet meegeteld</p>` : ''}
-    ${r.missing ? `<button type="button" class="alert" data-act="charges">${r.missing === 1 ? 'Bedrag van 1 laadbeurt ontbreekt' : `Bedrag van ${r.missing} laadbeurten ontbreekt`} · invullen</button>` : ''}`;
+    ${todo.length ? `<div class="todos">${todo.join('')}</div>` : ''}`;
   countTo($('hero').querySelector('.amount'), st.amount, lastAmount);
   lastAmount = st.amount;
   const status = equal ? `Alles is gelijk in ${label}` : `${PARTNER} betaalt ${OWNER} ${eur(st.amount)} voor ${label}`;
@@ -147,19 +156,25 @@ function render() {
     <div class="bar" role="img" aria-label="Verdeling: ${OWNER} ${eur(own(OWNER))}, samen ${eur(own(SHARED))}, ${PARTNER} ${eur(own(PARTNER))}">
       <i class="s-bent" style="flex-grow:${grow(OWNER)}"></i><i class="s-samen" style="flex-grow:${grow(SHARED)}"></i><i class="s-hannah" style="flex-grow:${grow(PARTNER)}"></i></div>
     <div class="legend">${leg(OWNER)}${leg(SHARED)}${leg(PARTNER)}</div>
-    <div class="facts num"><span>Gefactureerd ${eur(r.actual)}</span><span>${nr(kwh)} kWh</span><span>${r.rows.length} ritten</span></div>`;
+    <div class="facts num"><span title="Gefactureerd">${ico('receipt-euro', 'Gefactureerd')}${eur(r.actual)}</span><span title="Verbruikt">${ico('zap', 'Verbruikt')}${nr(kwh)} kWh</span>${countTrips(r.rows.length)}</div>`;
 
   // Laadbeurten
   const cdtf = new Intl.DateTimeFormat('nl-BE', { weekday: 'short', day: 'numeric', month: 'short' });
   const nFree = r.chargeRows.filter((c) => c.free).length;
-  $('chargesWrap').innerHTML = `<summary>Laadbeurten<small class="num">${r.chargeRows.length}${nFree ? ` · ${nFree} gratis` : ''}</small></summary><ul class="charges">${r.chargeRows.map((c) => {
-    const price = c.free ? 'niet gefactureerd' : c.price == null ? (c.supercharger ? 'factuur volgt' : '') : `${eur(c.cost ?? c.price * c.energyKwh)} · ${eur(c.cost != null && c.billedKwh ? c.cost / c.billedKwh : c.price)}/kWh`;
-    const info = [c.place && esc(c.place), `${nr(c.billedKwh ?? c.energyKwh)} kWh`, price].filter(Boolean).join(' · ');
+  $('chargesWrap').innerHTML = `<summary><span class="ttl">${ico('zap')}Laadbeurten</span><small class="num">${r.chargeRows.length}${nFree ? ` <span class="cnt good">${ico('gift')}${nFree}<span class="sr"> gratis</span></span>` : ''}</small></summary><ul class="charges">${r.chargeRows.map((c) => {
     const day = cdtf.format(c.at);
-    const paid = c.askCost && !c.free ? `<label class="paid${c.price == null ? ' todo' : ''}"><span>Betaald €</span><input inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Betaald bedrag voor ${day}" value="${c.cost == null ? '' : nr(c.cost, 2)}"></label>` : '';
-    return `<li data-at="${c.at}"><div><b>${day}</b>${c.supercharger ? '' : '<span class="tag">geen Tesla-lader</span>'}<small class="num">${info}</small>${paid}</div>
-      ${c.manual ? '<button type="button" class="link" data-act="remove">Verwijder</button>' : `<label class="free" for="c${c.at}"><span>Gratis</span><input type="checkbox" role="switch" id="c${c.at}"${c.free ? ' checked' : ''}><i></i></label>`}</li>`;
-  }).join('') || '<li><small>Geen laadbeurten.</small></li>'}</ul><button type="button" class="btn add" data-act="add">Laadbeurt toevoegen</button>`;
+    const known = c.price != null && !c.free; // betaald bedrag, of berekend met de thuisprijs
+    const total = known ? c.cost ?? c.price * c.energyKwh : 0;
+    const amount = c.free ? '' : c.askCost
+      ? `<label class="paid${known ? '' : ' todo'}"><span aria-hidden="true">€</span><input inputmode="decimal" autocomplete="off" placeholder="${nr(total, 2)}" aria-label="Betaald bedrag voor ${day}" value="${c.cost == null ? '' : nr(c.cost, 2)}"></label>`
+      : `<b>${eur(total)}</b>`;
+    const info = [c.place && esc(c.place), `${nr(c.billedKwh ?? c.energyKwh)} kWh`].filter(Boolean).join(' · ');
+    const kind = c.supercharger ? 'Supercharger' : 'Andere lader';
+    return `<li data-at="${c.at}"><span class="kind${c.supercharger ? ' sc' : ''}" title="${kind}">${ico(c.supercharger ? 'zap' : 'plug', kind)}</span>
+      <div class="t-main"><b>${day}</b><small class="num">${info}</small>${c.supercharger && !known && !c.free ? `<small>${ico('clock')} factuur volgt</small>` : ''}</div>
+      <div class="c-amt num">${amount}${known ? `<small>${eur(c.cost != null && c.billedKwh ? c.cost / c.billedKwh : c.price)}/kWh</small>` : ''}</div>
+      ${c.manual ? iconBtn('trash-2', `Laadbeurt van ${day} verwijderen`, 'data-act="remove"') : `<label class="gift" title="Gratis"><input type="checkbox" role="switch" aria-label="Gratis"${c.free ? ' checked' : ''}><span>${ico('gift')}</span></label>`}</li>`;
+  }).join('') || '<li><small>Geen laadbeurten.</small></li>'}</ul><button type="button" class="btn add" data-act="add" aria-label="Laadbeurt toevoegen" title="Laadbeurt toevoegen">${ico('plus')}</button>`;
 
   // Ritten
   const dtf = new Intl.DateTimeFormat('nl-BE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -172,16 +187,15 @@ function render() {
       <button type="button" class="trip-row" aria-expanded="${open}">
         <span class="who">${x.driver ? face(x.driver) : '<span class="mii ph" aria-hidden="true">?</span>'}</span>
         <span class="t-main"><b>${route || dtf.format(x.at)}</b><small class="num">${parts.join(' · ')}</small></span>
-        <span class="cost num${x.freePrice ? ' free' : ''}">${x.freePrice ? 'Gratis' : eur(x.cost)}</span>
+        <span class="cost num${x.freePrice ? ' free' : ''}">${x.freePrice ? ico('gift', 'Gratis') : eur(x.cost)}</span>
       </button>
       <div class="pick" role="radiogroup" aria-label="Bestuurder van de rit op ${dtf.format(x.at)}">${open ? '<p class="ask">Wie reed?</p>' : ''}${radios}</div></li>`;
   });
-  $('tripsWrap').innerHTML = `<div class="head"><h2>Ritten</h2><span class="num">${r.rows.length}</span></div>` +
-    (trips.length ? `<ul class="trips">${trips.join('')}</ul>` : '<p class="empty">Nog geen ritten in deze maand.</p>');
+  $('tripsWrap').innerHTML = `<div class="head"><h2 class="ttl">${ico('car')}Ritten</h2><span class="num">${r.rows.length}</span></div>` +
+    (trips.length ? `<ul class="trips">${trips.join('')}</ul>` : `<p class="empty">${ico('car')}Nog geen ritten in deze maand.</p>`);
 }
 
 // Overzicht: aantal ritten en kilometers per persoon in de gekozen maand
-const trips = (n) => `${n} ${n === 1 ? 'rit' : 'ritten'}`;
 function renderStats(r) {
   const all = Object.values(r.totals);
   const km = all.reduce((s, t) => s + t.km, 0);
@@ -189,12 +203,12 @@ function renderStats(r) {
   const row = (name, avatar, label) => {
     const t = r.totals[name];
     return `<li class="p-${name.toLowerCase()}">${avatar}<div class="st"><span class="sr">${label}: </span>
-      <div class="st-n num"><b>${nr(t.km, 0)} km</b><span>${trips(t.drives)}</span></div>
+      <div class="st-n num"><b>${nr(t.km, 0)} km</b>${countTrips(t.drives)}</div>
       <div class="st-bar" aria-hidden="true"><i style="width:${max > 0 ? (t.km / max) * 100 : 0}%"></i></div></div></li>`;
   };
   $('stats').innerHTML = `
     <div class="amount num">${nr(km, 0)}<small> km</small></div>
-    <p class="sub">${trips(r.rows.length)}</p>
+    <p class="sub">${countTrips(r.rows.length)}</p>
     <ul class="people">${row(OWNER, mii(OWNER), OWNER)}${row(PARTNER, mii(PARTNER), PARTNER)}${row(SHARED, pair(), SHARED)}${r.unassigned ? row('Onbekend', '<span class="mii ph" aria-hidden="true">?</span>', 'Nog geen bestuurder') : ''}</ul>`;
 }
 
@@ -216,12 +230,13 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (t.dataset.tab) showTab(t.dataset.tab);
-  if (t.dataset.act === 'retry') load();
+  if (t.dataset.act === 'retry') busy(t, load);
   if (t.id === 'prev') { ym = ym.m === 0 ? { y: ym.y - 1, m: 11 } : { y: ym.y, m: ym.m - 1 }; load(); }
   if (t.id === 'next') { ym = ym.m === 11 ? { y: ym.y + 1, m: 0 } : { y: ym.y, m: ym.m + 1 }; load(); }
   if (t.dataset.act === 'charges') { $('chargesWrap').open = true; $('chargesWrap').querySelector('.paid.todo input')?.focus(); }
+  if (t.dataset.act === 'who') $('tripsWrap').querySelector('[data-who=""]')?.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'center' });
   if (t.dataset.act === 'add') openAdd();
-  if (t.dataset.act === 'remove') { save('extraCharges', extraCharges, t.closest('li').dataset.at, null); render(); }
+  if (t.dataset.act === 'remove' && confirm(`${t.title}?`)) { save('extraCharges', extraCharges, t.closest('li').dataset.at, null); render(); }
   if (t.id === 'settingsBtn' || t.dataset.open === 'settings') openSettings();
 });
 
@@ -260,8 +275,9 @@ function openAdd() {
   $('addAt').value = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   addSheet.showModal();
 }
+$('closeAdd').addEventListener('click', () => addSheet.close());
+addSheet.addEventListener('click', (e) => { if (e.target === addSheet) addSheet.close(); }); // naast het venster getikt
 $('addForm').addEventListener('submit', (e) => {
-  if (e.submitter?.value === 'cancel') return;
   const at = Date.parse($('addAt').value), kwh = parseAmount($('addKwh').value), cost = parseAmount($('addCost').value);
   const bad = !(at > 0 && at <= Date.now() + 60000) ? ['addAt', 'Kies een tijdstip in het verleden.'] : !kwh ? ['addKwh', 'Vul het aantal kWh in.'] : cost == null ? ['addCost', 'Vul het betaalde bedrag in.'] : null;
   if (bad) { e.preventDefault(); $('addErr').textContent = bad[1]; $(bad[0]).focus(); return; }
@@ -291,11 +307,13 @@ function fieldError(el, msg) {
   el.setAttribute('aria-invalid', 'true');
 }
 
+/** Vul alleen als er iets verandert, zodat een schermlezer niet telkens hetzelfde voorleest. */
+function put(el, html) { if (el.shown !== html) el.innerHTML = el.shown = html; }
+
 /** Toestand van de auto en de verbinding; laat velden waarin iemand bezig is met rust. */
 function renderSettings() {
   const demo = isDemo(), st = data?.status;
-  const icon = (ok) => `<svg class="${ok ? 'ok' : 'warn'}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ok ? 'M6 12.5l4 4 8-9' : 'M12 6v7M12 17.5v.01'}"/></svg>`;
-  const card = (ok, title, lines, act, label) => `${icon(ok)}<div><b>${title}</b>${lines.filter(Boolean).map((l) => `<p>${l}</p>`).join('')}</div>${act ? `<button type="button" class="btn primary" data-act="${act}">${label}</button>` : ''}`;
+  const card = (ok, title, lines, act, label) => `<span class="kind ${ok ? 'ok' : 'warn'}">${ico(ok ? 'check' : 'triangle-alert')}</span><div><b>${title}</b>${lines.filter(Boolean).map((l) => `<p>${l}</p>`).join('')}</div>${act ? `<button type="button" class="btn primary" data-act="${act}">${ico(act === 'link' ? 'link' : 'refresh-cw')}${label}</button>` : ''}`;
   const seen = st?.seen ? `Laatste meting ${ago(st.seen)}` : 'Nog geen meting. Open de Tesla-app om de auto wakker te maken.';
   const asleep = st?.seen && Date.now() - st.seen > 2 * 3600000 ? 'Slaapt de auto, dan wordt er niet gemeten.' : '';
   let html;
@@ -304,14 +322,14 @@ function renderSettings() {
   else if (!st?.linked) html = card(false, 'Tesla nog niet gekoppeld', ['Log één keer in met het Tesla-account van de auto.'], 'link', 'Koppel Tesla');
   else if (st.error) html = card(false, 'Tesla gekoppeld, maar er is een probleem', [esc(st.error), seen], /koppel/i.test(st.error) && 'link', 'Opnieuw koppelen');
   else html = card(true, st.tracking ? 'Tesla gekoppeld · rit bezig' : 'Tesla gekoppeld', [seen, asleep]);
-  if ($('carState').innerHTML !== html) $('carState').innerHTML = html;
+  put($('carState'), html);
 
   $('syncRow').hidden = $('help').hidden = !st?.linked;
-  $('syncMsg').textContent = `Elke dag automatisch${st?.synced ? `\nLaatst ${ago(st.synced)}` : ''}`;
-  $('costsNote').textContent = demo ? '' : 'voor jullie allebei';
-  $('relinkMsg').textContent = 'Alleen nodig als er geen metingen meer binnenkomen.';
-  $('rawMsg').textContent = `Wat Tesla doorgeeft, zonder locatie. ${nr(st?.polls?.n ?? 0, 0)} aanvragen deze maand.`;
-  $('connState').textContent = demo ? '' : data ? 'verbonden' : error ? 'geen verbinding' : '';
+  $('syncMsg').textContent = `Automatisch${st?.synced ? ` · ${ago(st.synced)}` : ' elke dag'}`;
+  put($('costsNote'), demo ? '' : `${pair()}<span class="sr">voor jullie allebei</span>`);
+  $('relinkMsg').textContent = 'Als er geen metingen meer binnenkomen';
+  $('rawMsg').textContent = `${nr(st?.polls?.n ?? 0, 0)} aanvragen deze maand`;
+  put($('connState'), demo ? '' : data ? `<span class="good">${ico('check', 'verbonden')}</span>` : error ? `<span class="bad">${ico('cloud-off', 'geen verbinding')}</span>` : '');
   $('costs').hidden = !demo && !data; // gedeelde waarden, dus pas tonen als we ze kennen
   const before = demo ? $('car') : $('look'); // zonder server is verbinden de eerste stap
   if (before.nextElementSibling !== $('conn')) before.after($('conn'));
@@ -359,7 +377,7 @@ function saveCfg(el) {
       if (isDemo()) store.set('cfg', { ...cfg, [k]: v }); else await savePref(server, 'cfg', k, v);
       cfg[k] = v;
       await load();
-      $('costsNote').textContent = 'Bewaard ✓';
+      put($('costsNote'), `<span class="good">${ico('check')} Bewaard</span>`);
       clearTimeout(saveCfg.t); saveCfg.t = setTimeout(renderSettings, 2500);
     } catch (e) {
       el.defaultValue = old;
@@ -374,7 +392,7 @@ for (const k of Object.keys(CFG_FIELDS)) $(k).addEventListener('change', (e) => 
 // Verbinding
 function showKey(on) {
   $('key').type = on ? 'text' : 'password';
-  $('showKey').textContent = on ? 'Verberg' : 'Toon';
+  $('showKey').innerHTML = ico(on ? 'eye-off' : 'eye');
   $('showKey').setAttribute('aria-pressed', on);
 }
 $('showKey').addEventListener('click', () => showKey($('key').type === 'password'));
@@ -408,24 +426,24 @@ $('connForm').addEventListener('submit', async (e) => {
 
 // Knoppen die op de server wachten
 async function busy(btn, fn) {
-  const label = btn.textContent;
-  btn.disabled = true; btn.textContent = 'Bezig…';
-  try { return await fn(); } finally { btn.disabled = false; btn.textContent = label; }
+  const html = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = `<span class="spin">${ico('loader-circle')}</span>${btn.classList.contains('icon-btn') ? '' : 'Bezig…'}`;
+  try { return await fn(); } finally { btn.disabled = false; btn.innerHTML = html; }
 }
 const tool = (btn, msg, fn) => busy(btn, async () => { try { await fn(); } catch (err) { $(msg).textContent = err.message; } });
-$('sync').addEventListener('click', (e) => tool(e.target, 'syncMsg', async () => {
+$('sync').addEventListener('click', (e) => tool(e.currentTarget, 'syncMsg', async () => {
   const r = await syncCharges(server);
   await load();
   $('syncMsg').textContent = `Bijgewerkt · ${r.saved} ${r.saved === 1 ? 'beurt' : 'beurten'} in de laatste 60 dagen`;
 }));
-$('raw').addEventListener('click', (e) => tool(e.target, 'rawMsg', async () => { $('rawout').textContent = JSON.stringify(await fetchRaw(server), null, 1); }));
+$('raw').addEventListener('click', (e) => tool(e.currentTarget, 'rawMsg', async () => { $('rawout').textContent = JSON.stringify(await fetchRaw(server), null, 1); }));
 sheet.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-act="link"]');
   if (!btn) return;
   const inCard = $('carState').contains(btn);
   busy(btn, async () => {
     try { location.href = (await connectTesla(server)).url; }
-    catch (err) { (inCard ? $('carState').querySelector('p') : $('relinkMsg')).textContent = err.message; }
+    catch (err) { (inCard ? $('carState').querySelector('p') : $('relinkMsg')).textContent = err.message; $('carState').shown = null; }
   });
 });
 

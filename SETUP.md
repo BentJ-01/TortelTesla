@@ -55,4 +55,4 @@ De iPhone moet in de auto via bluetooth gekoppeld zijn, zoals voor muziek en bel
 ## 6. Eerste test
 
 Rijd elk één rit van minstens een paar kilometer. Ongeveer een kwartier na het parkeren staat de rit in de app.
-Na een Supercharger-beurt: Instellingen → Supercharger-beurten → **Nu ophalen**, en controleer kWh en bedrag met de Tesla-app.
+Na een Supercharger-beurt: Instellingen → **Superchargers** → tik op het pijltjesicoon, en controleer kWh en bedrag met de Tesla-app.

@@ -14,18 +14,56 @@
 <link rel="stylesheet" href="app.css">
 <script>try{var t=JSON.parse(localStorage.getItem('theme'));if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 </head><body>
+<!-- Iconen: Lucide (lucide.dev), zie LICENSE-lucide.txt. In app.js: ico(naam) -->
+<svg hidden>
+<symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+<symbol id="i-battery-full" viewBox="0 0 24 24"><path d="M10 10v4"/><path d="M14 10v4"/><path d="M22 14v-4"/><path d="M6 10v4"/><rect x="2" y="6" width="16" height="12" rx="2"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></symbol>
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></symbol>
+<symbol id="i-chart-column" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-circle-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-cloud-off" viewBox="0 0 24 24"><path d="M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057"/><path d="M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78"/><path d="m2 2 20 20"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
+<symbol id="i-euro" viewBox="0 0 24 24"><path d="M4 10h12"/><path d="M4 14h9"/><path d="M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
+<symbol id="i-gift" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><path d="M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5"/><rect x="3" y="7" width="18" height="4" rx="1"/></symbol>
+<symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-life-buoy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13"/><path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11"/><path d="m9 15 6-6"/></symbol>
+<symbol id="i-loader-circle" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M15 8V2"/><path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z"/><path d="M9 8V2"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+<symbol id="i-receipt-euro" viewBox="0 0 24 24"><path d="M15.828 14.829a4 4 0 0 1-5.656 0 4 4 0 0 1 0-5.657 4 4 0 0 1 5.656 0"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/><path d="M8 12h5"/></symbol>
+<symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+<symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+<symbol id="i-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></symbol>
+<symbol id="i-sliders-horizontal" viewBox="0 0 24 24"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></symbol>
+<symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><path d="M12 18h.01"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+<symbol id="i-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2"/><path d="M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715"/><path d="M16 12a4 4 0 0 0-4-4"/><path d="m19 5-1.256 1.256"/><path d="M20 12h2"/></symbol>
+<symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-zap" viewBox="0 0 24 24"><path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"/></symbol>
+</svg>
 <div class="app" id="app">
   <header class="top">
     <h1 id="monthLabel" aria-live="polite"></h1>
     <div class="nav">
-      <button class="icon-btn" id="prev" aria-label="Vorige maand"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
-      <button class="icon-btn" id="next" aria-label="Volgende maand"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
-      <button class="icon-btn" id="settingsBtn" aria-label="Instellingen"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+      <button type="button" class="icon-btn" id="prev" aria-label="Vorige maand" title="Vorige maand"><svg class="i" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
+      <button type="button" class="icon-btn" id="next" aria-label="Volgende maand" title="Volgende maand"><svg class="i" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
+      <button type="button" class="icon-btn" id="settingsBtn" aria-label="Instellingen" title="Instellingen"><svg class="i" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg></button>
     </div>
   </header>
   <div class="tabs" role="group" aria-label="Weergave kiezen">
-    <button type="button" data-tab="costs" aria-pressed="true">Kosten</button>
-    <button type="button" data-tab="stats" aria-pressed="false">Overzicht</button>
+    <button type="button" data-tab="costs" aria-pressed="true"><svg class="i" aria-hidden="true"><use href="#i-euro"/></svg>Kosten</button>
+    <button type="button" data-tab="stats" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-chart-column"/></svg>Overzicht</button>
   </div>
   <div id="banners"></div>
   <div id="sr" class="sr" role="status" aria-live="polite"></div>
@@ -40,48 +78,48 @@
   <div class="sheet">
     <header class="sheet-top">
       <h2 id="sheetTitle">Instellingen</h2>
-      <button type="button" class="icon-btn" id="closeSettings" aria-label="Sluiten"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button type="button" class="icon-btn" id="closeSettings" aria-label="Sluiten" title="Sluiten"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
     </header>
 
     <section id="car" aria-label="Auto">
       <div class="state" id="carState" role="status" tabindex="-1"></div>
       <div class="set" id="syncRow">
-        <div><b>Supercharger-beurten</b><small id="syncMsg" role="status"></small></div>
-        <button type="button" class="btn" id="sync">Nu ophalen</button>
+        <svg class="i" aria-hidden="true"><use href="#i-zap"/></svg><div><b>Superchargers</b><small id="syncMsg" role="status"></small></div>
+        <button type="button" class="icon-btn" id="sync" aria-label="Laadbeurten nu ophalen" title="Laadbeurten nu ophalen"><svg class="i" aria-hidden="true"><use href="#i-refresh-cw"/></svg></button>
       </div>
     </section>
 
     <section id="costs" aria-labelledby="costsTitle">
       <div class="set-head"><h3 id="costsTitle">Kosten</h3><small id="costsNote" role="status"></small></div>
       <div class="set">
-        <label for="home"><b>Thuisprijs</b><small id="homeHint">Voor laadbeurten zonder bedrag. Laat leeg om elk bedrag zelf in te vullen.</small></label>
+        <svg class="i" aria-hidden="true"><use href="#i-house"/></svg><label for="home"><b>Thuisprijs</b><small id="homeHint">Voor laadbeurten zonder bedrag</small></label>
         <span class="unit"><input id="home" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="geen" aria-describedby="homeHint homeErr">€/kWh</span>
         <small class="err" id="homeErr" role="alert"></small>
       </div>
       <div class="set">
-        <label for="cap"><b>Batterij</b><small id="capHint">Model 3 basis is 62. Wijzigen herrekent ook oude ritten.</small></label>
+        <svg class="i" aria-hidden="true"><use href="#i-battery-full"/></svg><label for="cap"><b>Batterij</b><small id="capHint">Herrekent ook oude ritten</small></label>
         <span class="unit"><input id="cap" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-describedby="capHint capErr">kWh</span>
         <small class="err" id="capErr" role="alert"></small>
       </div>
     </section>
 
     <section id="look" aria-labelledby="lookTitle">
-      <div class="set-head"><h3 id="lookTitle">Weergave</h3><small>alleen op dit toestel</small></div>
+      <div class="set-head"><h3 id="lookTitle">Weergave</h3><small title="Alleen op dit toestel"><svg class="i" aria-hidden="true"><use href="#i-smartphone"/></svg><span class="sr">alleen op dit toestel</span></small></div>
       <div class="theme" role="radiogroup" aria-labelledby="lookTitle">
-        <input type="radio" name="theme" id="th-system" value="system"><label for="th-system">Systeem</label>
-        <input type="radio" name="theme" id="th-light" value="light"><label for="th-light">Licht</label>
-        <input type="radio" name="theme" id="th-dark" value="dark"><label for="th-dark">Donker</label>
+        <input type="radio" name="theme" id="th-system" value="system"><label for="th-system" title="Zoals het toestel"><svg class="i" aria-hidden="true"><use href="#i-sun-moon"/></svg><span class="sr">Zoals het toestel</span></label>
+        <input type="radio" name="theme" id="th-light" value="light"><label for="th-light" title="Licht"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg><span class="sr">Licht</span></label>
+        <input type="radio" name="theme" id="th-dark" value="dark"><label for="th-dark" title="Donker"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg><span class="sr">Donker</span></label>
       </div>
     </section>
 
     <details class="fold" id="conn">
-      <summary>Verbinding<small id="connState"></small></summary>
+      <summary><span class="ttl"><svg class="i" aria-hidden="true"><use href="#i-server"/></svg>Verbinding</span><small id="connState"></small></summary>
       <form id="connForm" novalidate>
         <div class="field"><label for="url">Serveradres</label>
           <input id="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="laadkosten.….workers.dev" aria-describedby="urlErr">
           <small class="err" id="urlErr" role="alert"></small></div>
         <div class="field"><label for="key">Jouw sleutel</label>
-          <span class="secret"><input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="keyHint keyErr"><button type="button" class="link" id="showKey" aria-label="Sleutel tonen" aria-pressed="false">Toon</button></span>
+          <span class="secret"><input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="keyHint keyErr"><button type="button" class="icon-btn" id="showKey" aria-label="Sleutel tonen" title="Sleutel tonen" aria-pressed="false"></button></span>
           <small id="keyHint">Bent en Hannah hebben elk een eigen sleutel.</small>
           <small class="err" id="keyErr" role="alert"></small></div>
         <button class="btn primary" id="connect">Verbinden</button>
@@ -89,32 +127,32 @@
     </details>
 
     <details class="fold" id="help">
-      <summary>Hulp bij problemen<small></small></summary>
+      <summary><span class="ttl"><svg class="i" aria-hidden="true"><use href="#i-life-buoy"/></svg>Hulp bij problemen</span><small></small></summary>
       <div class="set">
-        <div><b>Tesla opnieuw koppelen</b><small id="relinkMsg" role="status"></small></div>
-        <button type="button" class="btn" data-act="link">Koppelen</button>
+        <svg class="i" aria-hidden="true"><use href="#i-car"/></svg><div><b>Tesla opnieuw koppelen</b><small id="relinkMsg" role="status"></small></div>
+        <button type="button" class="icon-btn" id="relink" aria-label="Tesla opnieuw koppelen" title="Tesla opnieuw koppelen" data-act="link"><svg class="i" aria-hidden="true"><use href="#i-link"/></svg></button>
       </div>
       <div class="set">
-        <div><b>Ruwe data</b><small id="rawMsg" role="status"></small></div>
-        <button type="button" class="btn" id="raw">Tonen</button>
+        <svg class="i" aria-hidden="true"><use href="#i-code"/></svg><div><b>Ruwe data</b><small id="rawMsg" role="status"></small></div>
+        <button type="button" class="icon-btn" id="raw" aria-label="Ruwe data tonen" title="Ruwe data tonen"><svg class="i" aria-hidden="true"><use href="#i-eye"/></svg></button>
       </div>
       <pre id="rawout" tabindex="0" aria-label="Ruwe data"></pre>
     </details>
   </div>
 </dialog>
 <dialog id="addSheet" aria-labelledby="addTitle">
-  <form method="dialog" class="sheet" id="addForm">
-    <h2 id="addTitle">Laadbeurt toevoegen</h2>
-    <label class="field" for="addAt">Wanneer<input id="addAt" type="datetime-local" aria-describedby="addErr"></label>
+  <form method="dialog" class="sheet" id="addForm" novalidate>
+    <header class="sheet-top">
+      <h2 id="addTitle">Laadbeurt toevoegen</h2>
+      <button type="button" class="icon-btn" id="closeAdd" aria-label="Sluiten" title="Sluiten"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <label class="in" for="addAt" title="Wanneer"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg><span class="sr">Wanneer</span><input id="addAt" type="datetime-local" aria-describedby="addErr"></label>
     <div class="row">
-      <label class="field" for="addKwh">Geladen (kWh)<input id="addKwh" type="text" inputmode="decimal" autocomplete="off" aria-describedby="addErr"></label>
-      <label class="field" for="addCost">Betaald (€)<input id="addCost" type="text" inputmode="decimal" autocomplete="off" aria-describedby="addErr"></label>
+      <label class="in" for="addKwh" title="Geladen"><svg class="i" aria-hidden="true"><use href="#i-zap"/></svg><span class="sr">Geladen</span><input id="addKwh" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0" aria-describedby="addErr"><span>kWh</span></label>
+      <label class="in" for="addCost" title="Betaald"><svg class="i" aria-hidden="true"><use href="#i-euro"/></svg><span class="sr">Betaald in euro</span><input id="addCost" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-describedby="addErr"></label>
     </div>
     <p class="form-err" id="addErr" role="alert"></p>
-    <div class="actions">
-      <button class="btn" value="cancel" formnovalidate>Sluiten</button>
-      <button class="btn primary" value="save">Toevoegen</button>
-    </div>
+    <button class="btn primary"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Toevoegen</button>
   </form>
 </dialog>
 <script type="module" src="js/app.js"></script>
