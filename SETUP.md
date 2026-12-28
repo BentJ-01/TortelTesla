@@ -1,6 +1,6 @@
 # Instellen
 
-Plak sleutels en tokens nooit in een chat of in een bestand in deze repo. Ze horen alleen bij GitHub Secrets.
+Plak sleutels en tokens nooit in een chat of in een bestand in deze repo. Ze horen alleen bij GitHub Secrets. Enige uitzondering is de deellink uit stap 4, en die is alleen voor Hannah.
 
 ## 1. Cloudflare
 
@@ -16,9 +16,8 @@ In de repo: **Settings → Secrets and variables → Actions → New repository 
 |---|---|
 | `CLOUDFLARE_API_TOKEN` | het token van stap 1 |
 | `KEY_BENT` | een lang willekeurig wachtwoord (minstens 20 tekens) |
-| `KEY_HANNAH` | een ander lang willekeurig wachtwoord |
 
-Bewaar de twee sleutels in je wachtwoordmanager. `KEY_BENT` gebruik je in de app, op beide telefoons. `KEY_HANNAH` dient alleen voor het signaal van Hannahs iPhone (stap 5).
+Bewaar `KEY_BENT` in je wachtwoordmanager. Die sleutel gebruik je in de app, op beide telefoons. Staat er al een `KEY_HANNAH`, dan blijft die gewoon werken; nodig is hij niet meer.
 
 Start daarna **Actions → Server naar Cloudflare → Run workflow**. In het logboek staat het serveradres, bv. `https://laadkosten.jouwnaam.workers.dev`.
 
@@ -49,11 +48,16 @@ De server volgt de auto vanzelf en zet ritten op naam van Bent. Alleen Hannahs i
 
 De iPhone moet in de auto via bluetooth gekoppeld zijn, zoals voor muziek en bellen.
 
-1. Open **Opdrachten → Automatisering → Nieuw → Bluetooth**, kies de Tesla en **Voer direct uit**.
-2. Voeg de actie **Haal inhoud op van URL** toe:
-   - URL: `https://laadkosten.jouwnaam.workers.dev/start`
-   - Methode: `POST`
-   - Header: `Authorization` met waarde `Bearer HANNAHS_SLEUTEL`
+Apple laat zo'n automatisering alleen op het toestel zelf maken. Open op haar iPhone in onze app **Instellingen → Hannahs iPhone**; daar staan dezelfde stappen met knoppen erbij.
+
+1. Tik op het kopieericoon. Dat is haar persoonlijke link; een sleutel is niet nodig.
+2. Maak in **Opdrachten** een automatisering met **Bluetooth**, kies de Tesla en **Voer direct uit**.
+   - iOS 26 en ouder: tabblad **Automatisering → +**.
+   - iOS 27: tik op **+**. De automatisering hoort er bij de opdracht zelf. Zet ze aan als er een schakelaar staat.
+3. Voeg de taak **Haal inhoud van URL op** toe en plak de link. De rest laat je staan.
+4. Tik op de afspeelknop en sta de verbinding met de server toe. In de app verschijnt een vinkje naast **Hannahs iPhone**.
+
+De link kan alleen melden dat Hannah instapt. Je kan er niets mee lezen of wijzigen.
 
 ## 6. Eerste test
 

@@ -325,6 +325,9 @@ function renderSettings() {
   $('syncRow').hidden = $('help').hidden = !st?.linked;
   $('shareRow').hidden = demo || !data;
   $('shareMsg').textContent = 'Met deze link staat alles meteen goed';
+  $('phone').hidden = demo || !st?.linked || !st.startCode;
+  const rang = st?.phones?.[PARTNER];
+  put($('phoneState'), rang ? `${ago(rang)}<span class="good">${ico('check', 'sein ontvangen')}</span>` : 'instellen');
   $('syncMsg').textContent = `Automatisch${st?.synced ? ` · ${ago(st.synced)}` : ' elke dag'}`;
   put($('costsNote'), demo ? '' : `${pair()}<span class="sr">voor jullie allebei</span>`);
   $('relinkMsg').textContent = 'Als er geen metingen meer binnenkomen';
@@ -338,6 +341,7 @@ function renderSettings() {
 
 function openSettings() {
   $('url').value = server.url; $('key').value = server.key; showKey(false);
+  $('copyMsg').textContent = '';
   for (const k of Object.keys(CFG_FIELDS)) { $(k).value = $(k).defaultValue = cfg[k]; fieldError($(k), ''); }
   fieldError($('url'), ''); fieldError($('key'), '');
   $('rawout').textContent = '';
@@ -430,6 +434,13 @@ $('share').addEventListener('click', async () => {
     await navigator.clipboard.writeText(url);
     $('shareMsg').textContent = 'Link gekopieerd';
   } catch (e) { if (e.name !== 'AbortError') $('shareMsg').textContent = 'Delen is niet gelukt.'; }
+});
+$('openShortcuts').hidden = !('standalone' in navigator); // alleen op iPhone
+$('copyStart').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(`${server.url}/start/${data.status.startCode}`);
+    $('copyMsg').textContent = 'Gekopieerd';
+  } catch { $('copyMsg').textContent = 'Kopiëren is niet gelukt.'; }
 });
 function showKey(on) {
   $('key').type = on ? 'text' : 'password';
