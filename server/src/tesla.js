@@ -29,7 +29,8 @@ async function call(what, url, init, showReason = false) {
 const token = (body) => call('Aanmelden', TOKEN_URL, {
   method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body),
 }, true);
-const get = (base, what, path, access) => call(what, base + path, { headers: { authorization: `Bearer ${access}` } });
+/** api = { base, spend }: spend telt elke aanvraag mee in het maandbudget, ook mislukte. */
+const get = (api, what, path, access) => { api.spend(); return call(what, api.base + path, { headers: { authorization: `Bearer ${access}` } }); };
 
 export function authorizeUrl(env, redirect, state) {
   const u = new URL(AUTHORIZE_URL);
@@ -50,25 +51,26 @@ export async function registerDomain(env, base, domain) {
 }
 
 /** Vraag Tesla bij welke regio dit account hoort. Lukt dat niet, dan is het de andere. */
-export async function findRegion(base, access) {
+export async function findRegion(api, access) {
+  const { base } = api;
   try {
-    const url = (await get(base, 'Regio opvragen', '/api/1/users/region', access)).response?.fleet_api_base_url?.replace(/\/+$/, '');
+    const url = (await get(api, 'Regio opvragen', '/api/1/users/region', access)).response?.fleet_api_base_url?.replace(/\/+$/, '');
     if ([EU, NA].includes(url) && url !== base) return url; // nooit een onbekend adres: daar gaat het token naartoe
   } catch (e) { console.error(e.message); }
   return base === EU ? NA : EU;
 }
-export async function firstVin(base, access) {
-  return (await get(base, 'Auto zoeken', '/api/1/vehicles', access)).response?.[0]?.vin ?? null;
+export async function firstVin(api, access) {
+  return (await get(api, 'Auto zoeken', '/api/1/vehicles', access)).response?.[0]?.vin ?? null;
 }
-export async function vehicleData(base, access, vin) {
+export async function vehicleData(api, access, vin) {
   const endpoints = encodeURIComponent('charge_state;drive_state;location_data;vehicle_state');
-  return (await get(base, 'Auto uitlezen', `/api/1/vehicles/${vin}/vehicle_data?endpoints=${endpoints}`, access)).response;
+  return (await get(api, 'Auto uitlezen', `/api/1/vehicles/${vin}/vehicle_data?endpoints=${endpoints}`, access)).response;
 }
-export async function chargingHistory(base, access, vin, from, to) {
+export async function chargingHistory(api, access, vin, from, to) {
   const all = [];
   for (let page = 1; page <= 10; page++) {
     const q = new URLSearchParams({ vin, startTime: new Date(from).toISOString(), endTime: new Date(to).toISOString(), pageNo: page, pageSize: 50 });
-    const j = await get(base, 'Laadbeurten ophalen', `/api/1/dx/charging/history?${q}`, access);
+    const j = await get(api, 'Laadbeurten ophalen', `/api/1/dx/charging/history?${q}`, access);
     const list = j.data ?? j.response?.data ?? [];
     all.push(...list);
     if (list.length < 50) break;
@@ -95,7 +97,7 @@ export function toReading(v, at) {
     at, km: s.odometer * KM, soc: c.battery_level, range: c.battery_range ?? null,
     parked: d.shift_state == null || d.shift_state === 'P',
     present: Boolean(s.is_user_present),
-    charging: c.charging_state === 'Charging', fast: c.charging_state === 'Charging' && Boolean(c.fast_charger_present),
+    plugged: ['Charging', 'Complete'].includes(c.charging_state), fast: c.charging_state === 'Charging' && Boolean(c.fast_charger_present),
     added: c.charge_energy_added ?? 0,
     place: nearestPlace(d.latitude, d.longitude),
   };

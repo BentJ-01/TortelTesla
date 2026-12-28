@@ -1,10 +1,11 @@
 // Kleine server voor de laadkosten-app: ontvangt telefoonsignalen, volgt ritten en deelt de gegevens.
-// Eén Durable Object bewaart alles en heeft een wekker, dus er wordt alleen gemeten rond een rit.
+// Eén Durable Object bewaart alles en heeft een wekker die bepaalt wanneer er gemeten wordt.
 import { DurableObject } from 'cloudflare:workers';
-import { emptyState, signal, step, unreachable, active } from './tracker.js';
+import { upgrade, signal, step, unreachable, nextMinutes } from './tracker.js';
 import * as tesla from './tesla.js';
 
 const DAY = 86400000;
+const RESERVE = 150; // aanvragen per maand die we overhouden voor laadbeurten en koppelen
 const KEY_PATH = '/.well-known/appspecific/com.tesla.3p.public-key.pem';
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -93,7 +94,10 @@ export class Car extends DurableObject {
       CREATE TABLE IF NOT EXISTS prefs (kind TEXT, k TEXT, v TEXT, PRIMARY KEY (kind, k));`);
     if (!this.sql.exec("SELECT 1 FROM pragma_table_info('detected') WHERE name = 'place'").toArray().length) this.sql.exec('ALTER TABLE detected ADD COLUMN place TEXT');
     this.rescale();
+    ctx.blockConcurrencyWhile(async () => { if (this.linked() && await ctx.storage.getAlarm() == null) await ctx.storage.setAlarm(Date.now() + 1000); });
   }
+  linked() { return Boolean(this.get('tokens') && this.get('vin')); }
+  state() { return upgrade(this.get('state')); }
   get(k, d = null) { const r = this.sql.exec('SELECT v FROM kv WHERE k = ?', k).toArray()[0]; return r ? JSON.parse(r.v) : d; }
   put(k, v) { this.sql.exec('INSERT OR REPLACE INTO kv VALUES (?, ?)', k, JSON.stringify(v)); }
   /** Eén ding tegelijk: een Tesla-refreshtoken is maar één keer bruikbaar. */
@@ -109,6 +113,21 @@ export class Car extends DurableObject {
       if (!this.get('publicKey')) this.put('publicKey', `-----BEGIN PUBLIC KEY-----\n${b64.match(/.{1,64}/g).join('\n')}\n-----END PUBLIC KEY-----\n`);
     }
     return this.get('publicKey');
+  }
+  // --- Budget: Tesla rekent per aanvraag, met $10 korting per maand ---
+  budget(now = new Date()) {
+    const month = now.toISOString().slice(0, 7);
+    const used = this.get('polls');
+    const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+    const n = used?.month === month ? used.n : 0;
+    return { month, n, max: Number(this.env.MAX_REQUESTS_PER_MONTH), next, days: (next - now) / DAY };
+  }
+  api() {
+    return { base: this.base(), spend: () => {
+      const { month, n, max } = this.budget();
+      if (n >= max) throw new Error('Het gratis maandbudget bij Tesla is op. Volgende maand gaat het vanzelf verder; gereden kilometers worden dan bijgeteld.');
+      this.put('polls', { month, n: n + 1 });
+    } };
   }
   base() { return this.get('base', tesla.EU); }
   /** Tesla wil het domein in elke gebruikte regio apart geregistreerd zien. */
@@ -139,14 +158,15 @@ export class Car extends DurableObject {
         this.saveTokens(await tesla.exchangeCode(this.env, this.base(), code, redirect));
         const access = await this.access();
         let vin;
-        try { vin = await tesla.firstVin(this.base(), access); } catch (e) {
+        try { vin = await tesla.firstVin(this.api(), access); } catch (e) {
           if (e.status !== 421) throw e;
-          this.put('base', await tesla.findRegion(this.base(), access)); // blijft bewaard voor een volgende poging
+          this.put('base', await tesla.findRegion(this.api(), access)); // blijft bewaard voor een volgende poging
           await this.register(new URL(redirect).hostname);
-          vin = await tesla.firstVin(this.base(), access);
+          vin = await tesla.firstVin(this.api(), access);
         }
         if (!vin) throw new Error('Geen auto gevonden op dit Tesla-account.');
         this.put('vin', vin);
+        await this.ctx.storage.setAlarm(Date.now());
         this.put('error', null);
         return null;
       } catch (e) { return this.explain(e, true); }
@@ -171,54 +191,58 @@ export class Car extends DurableObject {
   // --- Ritten volgen ---
   start(driver) {
     return this.serial(async () => {
-      this.put('state', signal(this.get('state', emptyState()), driver, Date.now()));
+      this.put('state', signal(this.state(), driver, Date.now()));
       this.put('tries', 0);
       await this.ctx.storage.setAlarm(Date.now()); // antwoord de telefoon meteen, meet daarna
     });
   }
-  alarm() { return this.serial(() => this.poll()); }
+  alarm() {
+    return this.serial(async () => {
+      if (!this.linked()) return;
+      let minutes = 60;
+      try { minutes = await this.poll(); }
+      catch (e) { console.error(e); this.put('error', this.explain(e)); }
+      const unit = Number(this.env.MINUTE_MS) || 60000;
+      await this.ctx.storage.setAlarm(Date.now() + Math.round(minutes * unit)); // er staat altijd een volgende klaar
+    });
+  }
 
+  /** Eén meting. Geeft terug hoeveel minuten er tot de volgende mogen zitten. */
   async poll() {
-    let state = this.get('state', emptyState());
-    if (!active(state)) return;
-    const seconds = Number(this.env.POLL_SECONDS) || 300;
-    const month = new Date().toISOString().slice(0, 7);
-    const used = this.get('polls', { month, n: 0 });
-    const n = used.month === month ? used.n : 0;
-    if (n >= Number(this.env.MAX_POLLS_PER_MONTH)) { this.put('error', 'De maandlimiet voor metingen is bereikt.'); return; }
-
-    let reading = null;
-    let failed = null;
-    try {
-      const access = await this.access();
-      if (!this.get('vin')) throw new Error('De auto is nog niet gekoppeld.');
-      this.put('polls', { month, n: n + 1 });
-      reading = tesla.toReading(await tesla.vehicleData(this.base(), access, this.get('vin')), Date.now());
-    } catch (e) { failed = e; }
-
-    let again;
-    if (reading) {
-      const out = step(state, reading, { cap: this.capacity() });
-      state = out.state;
-      this.ctx.storage.transactionSync(() => {
-        for (const t of out.trips) this.sql.exec('INSERT OR REPLACE INTO trips VALUES (?,?,?,?,?,?,?,?)', t.at, t.endAt, t.driver, t.km, t.kwh, t.estimated ? 1 : 0, t.from, t.to);
-        for (const c of out.charges) this.sql.exec('INSERT OR REPLACE INTO detected (at, since, kwh, place) VALUES (?,?,?,?)', c.at, c.since, c.kwh, c.place);
-        this.put('state', state);
-        this.put('error', null);
-        this.put('seen', reading.at);
-        this.put('tries', 0);
-      });
-      again = active(state) ? seconds : null;
-    } else {
-      const out = unreachable(state, Date.now());
-      this.put('state', out.state);
-      // 408 = auto slaapt of heeft geen bereik; dat is normaal
-      if (failed && failed.status !== 408) { this.put('error', this.explain(failed)); console.error(failed.message); }
-      const tries = this.get('tries', 0) + 1;
-      this.put('tries', tries);
-      again = out.retry ? (tries <= 3 ? Math.min(60, seconds) : seconds) : null;
+    const { n, max, next } = this.budget();
+    if (n >= max - RESERVE) { // wat overblijft is voor de laadbeurten
+      this.put('error', 'Het gratis maandbudget bij Tesla is op. Volgende maand gaat het vanzelf verder; gereden kilometers worden dan bijgeteld.');
+      return (next - Date.now()) / 60000 + 5;
     }
-    if (again) await this.ctx.storage.setAlarm(Date.now() + again * 1000);
+    let reading = null, failed = null;
+    try { reading = tesla.toReading(await tesla.vehicleData(this.api(), await this.access(), this.get('vin')), Date.now()); }
+    catch (e) { failed = e; }
+
+    const now = Date.now(), opts = { cap: this.capacity() };
+    const asleep = failed?.status === 408; // slaapt of geen bereik; dat is normaal
+    const out = reading ? step(this.state(), reading, opts) : asleep ? unreachable(this.state(), now, opts) : { state: this.state(), trips: [] };
+    this.ctx.storage.transactionSync(() => {
+      for (const t of out.trips) this.addTrip(t);
+      this.put('state', out.state);
+      this.put('tries', reading ? 0 : this.get('tries', 0) + 1);
+      if (reading) this.put('seen', now);
+      if (reading || asleep) this.put('error', null);
+      else if (failed) { this.put('error', this.explain(failed)); console.error(failed.message); }
+    });
+    if (failed && !asleep && this.get('tries') > 3) return 60; // koppeling stuk: niet blijven proberen
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Brussels' }).format(now));
+    const b = this.budget();
+    return nextMinutes(out.state, { now, hour, reading, tries: this.get('tries'), left: b.max - RESERVE - b.n, days: b.days });
+  }
+  addTrip(t) {
+    let { kwh } = t;
+    if (t.drain > 0) { // verlies tijdens stilstand, vóór het laden: nog aan de oude prijs
+      const prev = this.sql.exec('SELECT MAX(at) AS at FROM trips WHERE at < ?', t.at).one().at;
+      if (prev) this.sql.exec('UPDATE trips SET kwh = kwh + ? WHERE at = ?', t.drain, prev); else kwh += t.drain;
+    }
+    const c = t.charge;
+    if (c) this.sql.exec('INSERT OR REPLACE INTO detected (at, since, kwh, place) VALUES (?,?,?,?)', c.at, c.since, c.kwh, c.place);
+    this.sql.exec('INSERT OR REPLACE INTO trips VALUES (?,?,?,?,?,?,?,?)', t.at, t.endAt, t.driver, t.km, kwh, t.estimated ? 1 : 0, t.from, t.to);
   }
   capacity() {
     const v = Number(String(this.prefs('cfg').cap ?? '').replace(',', '.'));
@@ -230,6 +254,7 @@ export class Car extends DurableObject {
     if (old === cap) return;
     this.ctx.storage.transactionSync(() => {
       this.sql.exec('UPDATE trips SET kwh = kwh * ? WHERE estimated = 0', cap / old);
+      this.sql.exec('UPDATE detected SET kwh = kwh * ?', cap / old);
       this.put('capUsed', cap);
     });
   }
@@ -237,9 +262,9 @@ export class Car extends DurableObject {
   // --- Supercharger-beurten ---
   sync() {
     return this.serial(async () => {
-      if (!this.get('tokens') || !this.get('vin')) return { error: 'De auto is nog niet gekoppeld.' };
+      if (!this.linked()) return { error: 'De auto is nog niet gekoppeld.' };
       try {
-        const list = await tesla.chargingHistory(this.base(), await this.access(), this.get('vin'), Date.now() - 60 * DAY, Date.now());
+        const list = await tesla.chargingHistory(this.api(), await this.access(), this.get('vin'), Date.now() - 60 * DAY, Date.now());
         const rows = list.map(tesla.toCharge).filter(Boolean);
         for (const c of rows) this.sql.exec('INSERT OR REPLACE INTO superchargers VALUES (?,?,?,?,?,?,?)', c.id, c.at, c.until, c.kwh, c.cost, c.currency, c.place);
         this.put('synced', Date.now());
@@ -266,16 +291,26 @@ export class Car extends DurableObject {
     const drives = this.sql.exec('SELECT * FROM trips WHERE at >= ? AND at < ? ORDER BY at', from, to).toArray()
       .map((t) => ({ at: t.at, driver: t.driver, km: t.km, energyKwh: t.kwh, from: t.from_place, to: t.to_place }));
     const paid = this.sql.exec('SELECT * FROM superchargers WHERE until >= ? AND at < ? ORDER BY at', back, to + DAY).toArray();
-    const other = this.sql.exec('SELECT * FROM detected WHERE at >= ? AND at < ?', back, to).toArray()
-      .filter((d) => !paid.some((p) => p.until >= d.since - 600000 && p.at <= d.at + 600000)); // zelfde beurt niet dubbel
+    const detected = this.sql.exec('SELECT * FROM detected WHERE at >= ? AND at < ?', back, to + DAY).toArray();
+    const other = [];
+    for (const d of detected) {
+      // Dezelfde beurt op de factuur van Tesla? Dan telt de energie die echt in de batterij kwam,
+      // zodat het volledige bedrag (ook laadverlies) over de ritten verdeeld wordt.
+      const match = paid.filter((p) => !p.battery && p.until >= d.since - 600000 && p.at <= d.at + 600000);
+      const billed = match.reduce((n, p) => n + p.kwh, 0);
+      if (!match.length) { other.push(d); continue; }
+      const factor = d.kwh / billed;
+      for (const p of match) p.battery = p.kwh * (factor > 0.7 && factor < 1.2 ? factor : 1);
+      if (factor >= 1.2) other.push({ ...d, kwh: d.kwh - billed }); // ook nog ergens anders geladen
+    }
     const charges = [
-      ...paid.filter((p) => p.at >= back && p.at < to).map((p) => ({ at: p.at, energyKwh: p.kwh, cost: p.cost, place: p.place, supercharger: true })),
+      ...paid.map((p) => ({ at: p.at, energyKwh: p.battery ?? p.kwh, billedKwh: p.kwh, cost: p.cost, place: p.place, supercharger: true })),
       ...other.map((d) => ({ at: d.at, energyKwh: d.kwh, cost: null, place: d.place, supercharger: false })),
-    ].sort((a, b) => a.at - b.at);
+    ].filter((c) => c.at >= back && c.at < to).sort((a, b) => a.at - b.at);
     return {
       drives, charges,
       prefs: Object.fromEntries(Object.keys(PREFS).map((k) => [k, this.prefs(k)])),
-      status: { linked: Boolean(this.get('tokens') && this.get('vin')), tracking: active(this.get('state', emptyState())), seen: this.get('seen'), synced: this.get('synced'), error: this.get('error'), polls: this.get('polls') },
+      status: { linked: this.linked(), tracking: Boolean(this.state().trip), seen: this.get('seen'), synced: this.get('synced'), error: this.get('error'), polls: this.get('polls') },
     };
   }
   /** Om veldnamen te controleren: zonder VIN, locatie of namen. */
@@ -285,7 +320,7 @@ export class Car extends DurableObject {
       try {
         const access = await this.access();
         try {
-          const v = await tesla.vehicleData(this.base(), access, this.get('vin'));
+          const v = await tesla.vehicleData(this.api(), access, this.get('vin'));
           const pick = (o, ks) => Object.fromEntries(ks.map((k) => [k, o?.[k] ?? null]));
           out.car = {
             ...pick(v.charge_state, ['battery_level', 'battery_range', 'charging_state', 'charge_energy_added', 'fast_charger_present']),
@@ -293,7 +328,7 @@ export class Car extends DurableObject {
             shift_state: v.drive_state?.shift_state ?? null, has_location: v.drive_state?.latitude != null,
           };
         } catch (e) { out.car = e.status === 408 ? 'De auto slaapt.' : this.explain(e); }
-        const [c] = await tesla.chargingHistory(this.base(), access, this.get('vin'), Date.now() - 365 * DAY, Date.now());
+        const [c] = await tesla.chargingHistory(this.api(), access, this.get('vin'), Date.now() - 365 * DAY, Date.now());
         out.charge = c ? { fields: Object.keys(c), start: c.chargeStartDateTime, stop: c.chargeStopDateTime, fees: c.fees?.map(({ feeType, currencyCode, pricingType, rateBase, usageBase, usageTier1, usageTier2, totalDue, uom, status }) => ({ feeType, currencyCode, pricingType, rateBase, usageBase, usageTier1, usageTier2, totalDue, uom, status })) } : 'Geen laadbeurten gevonden.';
       } catch (e) { out.error = this.explain(e); }
       return out;

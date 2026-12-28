@@ -40,19 +40,19 @@ Het laadrecht is nodig om de laadhistoriek te lezen. De server gebruikt het niet
 Op elke telefoon, bij Instellingen: vul het serveradres en je **eigen** sleutel in en sla op.
 Bent opent daarna Instellingen opnieuw en tikt op **Koppel Tesla**. Dat hoeft maar één keer.
 
-## 5. Het startsein
+## 5. Hannahs iPhone
 
-Beide telefoons sturen bij het verbinden met de auto:
+De server volgt de auto vanzelf en zet ritten op naam van Bent. Alleen Hannahs iPhone moet laten weten dat zij instapt. Op Bents telefoon is niets nodig.
 
-- Adres: `https://laadkosten.jouwnaam.workers.dev/start`
-- Methode: `POST`
-- Header: `Authorization` met waarde `Bearer JOUW_SLEUTEL`
+De iPhone moet in de auto via bluetooth gekoppeld zijn, zoals voor muziek en bellen.
 
-**Pixel (MacroDroid):** nieuwe macro. Trigger: *Bluetooth-gebeurtenis → apparaat verbonden → de Tesla*. Actie: *HTTP-verzoek* met de gegevens hierboven. Zet batterijoptimalisatie voor MacroDroid uit.
-
-**iPhone (Opdrachten):** *Automatisering → Nieuw → Bluetooth → de Tesla → Voer direct uit*. Actie: *Haal inhoud op van URL* met de gegevens hierboven.
+1. Open **Opdrachten → Automatisering → Nieuw → Bluetooth**, kies de Tesla en **Voer direct uit**.
+2. Voeg de actie **Haal inhoud op van URL** toe:
+   - URL: `https://laadkosten.jouwnaam.workers.dev/start`
+   - Methode: `POST`
+   - Header: `Authorization` met waarde `Bearer HANNAHS_SLEUTEL`
 
 ## 6. Eerste test
 
-Rijd elk één rit van minstens een paar kilometer. Ongeveer 10 minuten na het parkeren staat de rit in de app.
+Rijd elk één rit van minstens een paar kilometer. Ongeveer een kwartier na het parkeren staat de rit in de app.
 Na een Supercharger-beurt: Instellingen → **Laadbeurten ophalen**, en controleer kWh en bedrag met de Tesla-app.

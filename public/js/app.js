@@ -152,8 +152,8 @@ function render() {
   const cdtf = new Intl.DateTimeFormat('nl-BE', { weekday: 'short', day: 'numeric', month: 'short' });
   const nFree = r.chargeRows.filter((c) => c.free).length;
   $('chargesWrap').innerHTML = `<summary>Laadbeurten<small class="num">${r.chargeRows.length}${nFree ? ` · ${nFree} gratis` : ''}</small></summary><ul class="charges">${r.chargeRows.map((c) => {
-    const price = c.free ? 'niet gefactureerd' : c.price == null ? (c.supercharger ? 'factuur volgt' : '') : `${eur(c.cost ?? c.price * c.energyKwh)} · ${eur(c.price)}/kWh`;
-    const info = [c.place && esc(c.place), `${nr(c.energyKwh)} kWh`, price].filter(Boolean).join(' · ');
+    const price = c.free ? 'niet gefactureerd' : c.price == null ? (c.supercharger ? 'factuur volgt' : '') : `${eur(c.cost ?? c.price * c.energyKwh)} · ${eur(c.cost != null && c.billedKwh ? c.cost / c.billedKwh : c.price)}/kWh`;
+    const info = [c.place && esc(c.place), `${nr(c.billedKwh ?? c.energyKwh)} kWh`, price].filter(Boolean).join(' · ');
     const day = cdtf.format(c.at);
     const paid = c.askCost && !c.free ? `<label class="paid${c.price == null ? ' todo' : ''}"><span>Betaald €</span><input inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Betaald bedrag voor ${day}" value="${c.cost == null ? '' : nr(c.cost, 2)}"></label>` : '';
     return `<li data-at="${c.at}"><div><b>${day}</b>${c.supercharger ? '' : '<span class="tag">geen Tesla-lader</span>'}<small class="num">${info}</small>${paid}</div>
@@ -276,7 +276,7 @@ function openSettings() {
   $('th-' + theme).checked = true;
   $('carTools').hidden = isDemo();
   const st = data?.status;
-  $('carStatus').textContent = !st?.linked ? 'Je Tesla is nog niet gekoppeld.' : `Tesla gekoppeld${st.seen ? ` · laatste meting ${when.format(st.seen)}` : ''} · ${st.polls?.n ?? 0} metingen in de laatste maand`;
+  $('carStatus').textContent = !st?.linked ? 'Je Tesla is nog niet gekoppeld.' : `Tesla gekoppeld${st.seen ? ` · laatste meting ${when.format(st.seen)}` : ''} · ${st.polls?.n ?? 0} metingen deze maand`;
   $('link').textContent = st?.linked ? 'Opnieuw koppelen' : 'Koppel Tesla';
   sheet.showModal();
 }

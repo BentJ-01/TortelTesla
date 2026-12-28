@@ -5,8 +5,7 @@ workers_dev = true
 
 [vars]
 APP_ORIGIN = "https://bentj-01.github.io"
-POLL_SECONDS = "300"
-MAX_POLLS_PER_MONTH = "4000" # rem op de kosten: ongeveer $8 bij $0,002 per meting
+MAX_REQUESTS_PER_MONTH = "4000" # harde rem: ongeveer $8 bij $0,002 per aanvraag, onder de $10 korting
 
 [[durable_objects.bindings]]
 name = "CAR"

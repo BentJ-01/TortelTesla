@@ -11,7 +11,7 @@ let deny = null;
 const NA = 'fleet-api.prd.na.vn.cloud.tesla.com';
 const seen = { refresh: 0, registered: [], bodies: [] };
 let history = [];
-let mf;
+let mf, options;
 
 async function fakeTesla(req) {
   const u = new URL(req.url);
@@ -46,12 +46,13 @@ async function until(fn) {
 
 before(async () => {
   const out = await build({ entryPoints: [fileURLToPath(new URL('../src/index.js', import.meta.url))], bundle: true, format: 'esm', write: false, external: ['cloudflare:workers'] });
-  mf = new Miniflare(convertV4MiniflareOptions({
+  options = {
     modules: true, script: out.outputFiles[0].text, compatibilityDate: '2026-10-01',
     durableObjects: { CAR: { className: 'Car', useSQLite: true } },
-    bindings: { APP_ORIGIN: SITE, POLL_SECONDS: '1', MAX_POLLS_PER_MONTH: '4000', KEY_BENT: BENT, KEY_HANNAH: HANNAH, TESLA_CLIENT_ID: 'id', TESLA_CLIENT_SECRET: 'geheim' },
+    bindings: { APP_ORIGIN: SITE, MINUTE_MS: '60', MAX_REQUESTS_PER_MONTH: '4000', KEY_BENT: BENT, KEY_HANNAH: HANNAH, TESLA_CLIENT_ID: 'id', TESLA_CLIENT_SECRET: 'geheim' },
     outboundService: fakeTesla,
-  }));
+  };
+  mf = new Miniflare(convertV4MiniflareOptions(options));
   await mf.ready;
 });
 after(() => mf?.dispose());
@@ -106,24 +107,28 @@ test('koppelen: domein geregistreerd, state gecontroleerd', async () => {
   assert.deepEqual(seen.registered, ['fleet-api.prd.eu.vn.cloud.tesla.com laadkosten.test', `${NA} laadkosten.test`]);
 });
 
-test('volledige rit via signaal, wekker en slapende auto', async () => {
+test('volgt de auto vanzelf; signaal van Hannah bepaalt de bestuurder', async () => {
+  await until(async () => (await data()).status.seen); // begint zonder signaal, meteen na het koppelen
+  Object.assign(car, { odo: 1005, soc: 78 });
+  let d = await until(async () => { const x = await data(); return x.drives.length && x; });
+  assert.equal(d.drives[0].driver, 'Bent');
+  assert.ok(Math.abs(d.drives[0].km - 5) < 0.01);
+
   car.asleep = true;
   assert.deepEqual(await (await api('POST', '/start', { key: HANNAH })).json(), { ok: true, driver: 'Hannah' });
-  await new Promise((r) => setTimeout(r, 1200));
+  await new Promise((r) => setTimeout(r, 100));
   Object.assign(car, { asleep: false, shift: 'D', present: true });
-  await until(async () => (await data()).status.seen);
-  Object.assign(car, { odo: 1012, soc: 77, shift: 'P', present: false });
-  const d = await until(async () => { const x = await data(); return x.drives.length && x; });
-  assert.equal(d.drives[0].driver, 'Hannah');
-  assert.ok(Math.abs(d.drives[0].km - 12) < 0.01);
-  assert.ok(Math.abs(d.drives[0].energyKwh - 1.86) < 0.01);
-  assert.equal(d.drives[0].to, 'Vosselaar');
+  await until(async () => (await data()).status.tracking);
+  Object.assign(car, { odo: 1017, soc: 75, shift: 'P', present: false });
+  d = await until(async () => { const x = await data(); return x.drives.length === 2 && x; });
+  assert.equal(d.drives[1].driver, 'Hannah');
+  assert.ok(Math.abs(d.drives[1].km - 12) < 0.01);
+  assert.ok(Math.abs(d.drives[1].energyKwh - 1.86) < 0.01);
+  assert.equal(d.drives[1].to, 'Vosselaar');
   assert.equal(d.status.tracking, false);
   assert.equal(d.status.error, null);
   assert.ok(seen.refresh > 0);
-  const n = d.status.polls.n;
-  await new Promise((r) => setTimeout(r, 2200));
-  assert.equal((await data()).status.polls.n, n); // stilstand kost niets
+  assert.ok(d.status.polls.n > 3);
 });
 
 test('Supercharger-beurten ophalen, zonder dubbels', async () => {
@@ -134,6 +139,21 @@ test('Supercharger-beurten ophalen, zonder dubbels', async () => {
   const { charges } = await data();
   assert.equal(charges.length, 1);
   assert.deepEqual([charges[0].energyKwh, charges[0].cost], [40, 18]);
+});
+
+test('Supercharger herkend aan de batterij: volledig bedrag over de geladen batterij, niet dubbel', async () => {
+  history = [];
+  Object.assign(car, { soc: 90, odo: 1017 });
+  await new Promise((r) => setTimeout(r, 1800)); // meting tijdens stilstand
+  const at = Date.now() - 500;
+  history = [{ sessionId: 8, chargeStartDateTime: new Date(at).toISOString(), chargeStopDateTime: new Date(at).toISOString(), fees: [{ uom: 'kwh', usageBase: 10, totalDue: 5, currencyCode: 'EUR' }] }];
+  await api('POST', '/sync');
+  Object.assign(car, { soc: 88, odo: 1025 });
+  const d = await until(async () => { const x = await data(); return x.drives.length === 3 && x; });
+  const c = d.charges.find((x) => x.cost === 5);
+  assert.equal(d.charges.filter((x) => !x.supercharger).length, 0);
+  assert.equal(c.billedKwh, 10);
+  assert.ok(Math.abs(c.energyKwh - 0.15 * 62) < 1.5, String(c.energyKwh)); // wat in de batterij kwam
 });
 
 test('aanpassingen zijn gedeeld en worden gecontroleerd', async () => {
@@ -147,7 +167,7 @@ test('aanpassingen zijn gedeeld en worden gecontroleerd', async () => {
 });
 
 test('andere accucapaciteit: ritten worden herrekend', async () => {
-  const kwh = async () => (await data()).drives[0].energyKwh;
+  const kwh = async () => (await data()).drives[1].energyKwh;
   await api('PUT', '/pref', { body: { kind: 'cfg', key: 'cap', value: '60,5' } });
   assert.ok(Math.abs(await kwh() - 1.815) < 0.001);
   await api('PUT', '/pref', { body: { kind: 'cfg', key: 'cap', value: null } });
@@ -158,4 +178,20 @@ test('ruwe data verklapt geen VIN of locatie', async () => {
   const t = await (await api('GET', '/raw')).text();
   assert.match(t, /battery_level/);
   assert.doesNotMatch(t, /GEHEIMVIN|51\.309|Antwerpen|toegang/);
+});
+
+test('budget op: geen enkele aanvraag meer naar Tesla', async () => {
+  const mf2 = new Miniflare(convertV4MiniflareOptions({ ...options, bindings: { ...options.bindings, MAX_REQUESTS_PER_MONTH: '152' } }));
+  try {
+    const call = async (method, path) => (await mf2.dispatchFetch('https://laadkosten.test' + path, { method, headers: { authorization: `Bearer ${BENT}` } }));
+    const { url } = await (await call('POST', '/tesla/connect')).json();
+    await call('GET', `/tesla/callback?state=${new URL(url).searchParams.get('state')}&code=x`);
+    await new Promise((r) => setTimeout(r, 1500));
+    const st = async () => (await (await call('GET', '/data?from=1&to=2')).json()).status;
+    const a = await st();
+    assert.match(a.error, /budget/);
+    await call('POST', '/start');
+    await new Promise((r) => setTimeout(r, 800));
+    assert.ok((await st()).polls.n <= 152);
+  } finally { await mf2.dispose(); }
 });
