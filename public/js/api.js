@@ -5,7 +5,7 @@ async function request({ url, key }, method, path, body) {
     res = await fetch(url.replace(/\/+$/, '') + path, {
       method, headers: { Authorization: `Bearer ${key}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body),
     });
-  } catch { throw new Error('Geen verbinding met de server. Controleer je internet en het serveradres.'); }
+  } catch { throw new Error('Geen verbinding. Controleer je internet en het serveradres.'); }
   const json = await res.json().catch(() => null);
   if (res.status === 401) throw Object.assign(new Error('De sleutel klopt niet. Controleer je instellingen.'), { status: 401 });
   if (!res.ok || !json) throw new Error(json?.error ?? `De server antwoordde met fout ${res.status}.`);
