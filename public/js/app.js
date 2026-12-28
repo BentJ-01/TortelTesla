@@ -103,6 +103,7 @@ function countTo(el, to, from) {
 }
 
 function render() {
+  if (sheet.open) renderSettings();
   const label = new Date(Date.UTC(ym.y, ym.m, 1)).toLocaleDateString('nl-BE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   $('monthLabel').textContent = label;
   $('next').disabled = ym.y === current.y && ym.m === current.m;
@@ -267,50 +268,169 @@ $('addForm').addEventListener('submit', (e) => {
   save('extraCharges', extraCharges, String(at), { kwh, cost }); render();
 });
 
-// Instellingen
+// Instellingen: alles wordt meteen bewaard; alleen de verbinding heeft een eigen knop, want die wordt eerst getest
 const sheet = $('sheet');
 const when = new Intl.DateTimeFormat('nl-BE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-function openSettings() {
-  $('url').value = server.url; $('key').value = server.key; $('cap').value = cfg.cap; $('home').value = cfg.home;
-  $('rawout').textContent = ''; $('formErr').textContent = '';
-  $('th-' + theme).checked = true;
-  $('carTools').hidden = isDemo();
-  const st = data?.status;
-  $('carStatus').textContent = !st?.linked ? 'Je Tesla is nog niet gekoppeld.' : `Tesla gekoppeld${st.seen ? ` · laatste meting ${when.format(st.seen)}` : ''} · ${st.polls?.n ?? 0} metingen deze maand`;
-  $('link').textContent = st?.linked ? 'Opnieuw koppelen' : 'Koppel Tesla';
-  sheet.showModal();
+const clock = new Intl.DateTimeFormat('nl-BE', { hour: '2-digit', minute: '2-digit' });
+function ago(at) {
+  const min = Math.floor((Date.now() - at) / 60000);
+  if (min < 1) return 'zonet';
+  if (min < 60) return `${min} min geleden`;
+  return new Date(at).toDateString() === new Date().toDateString() ? `vandaag om ${clock.format(at)}` : when.format(at);
 }
+const CFG_FIELDS = {
+  home: (x) => (x == null || x > 5 ? 'Vul een prijs per kWh in, bijvoorbeeld 0,30.' : ''),
+  cap: (x) => (x == null || x < 10 || x > 200 ? 'Vul een getal tussen 10 en 200 in.' : ''),
+};
+let shownAt = 0; // sinds wanneer de laatste foutmelding zichtbaar is
+const dirty = (el) => el.value !== el.defaultValue;
+function fieldError(el, msg) {
+  $(`${el.id}Err`).textContent = msg;
+  if (!msg) { el.removeAttribute('aria-invalid'); return; }
+  if (!el.hasAttribute('aria-invalid')) shownAt = Date.now();
+  el.setAttribute('aria-invalid', 'true');
+}
+
+/** Toestand van de auto en de verbinding; laat velden waarin iemand bezig is met rust. */
+function renderSettings() {
+  const demo = isDemo(), st = data?.status;
+  const icon = (ok) => `<svg class="${ok ? 'ok' : 'warn'}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ok ? 'M6 12.5l4 4 8-9' : 'M12 6v7M12 17.5v.01'}"/></svg>`;
+  const card = (ok, title, lines, act, label) => `${icon(ok)}<div><b>${title}</b>${lines.filter(Boolean).map((l) => `<p>${l}</p>`).join('')}</div>${act ? `<button type="button" class="btn primary" data-act="${act}">${label}</button>` : ''}`;
+  const seen = st?.seen ? `Laatste meting ${ago(st.seen)}` : 'Nog geen meting. Open de Tesla-app om de auto wakker te maken.';
+  const asleep = st?.seen && Date.now() - st.seen > 2 * 3600000 ? 'Slaapt de auto, dan wordt er niet gemeten.' : '';
+  let html;
+  if (demo) html = card(false, 'Je ziet demo-data', ['Vul hieronder het serveradres en je sleutel in om jullie eigen ritten te zien.']);
+  else if (!data) html = error ? card(false, 'Geen gegevens', [esc(error)], 'retry', 'Opnieuw proberen') : card(true, 'Gegevens laden…', []);
+  else if (!st?.linked) html = card(false, 'Tesla nog niet gekoppeld', ['Log één keer in met het Tesla-account van de auto.'], 'link', 'Koppel Tesla');
+  else if (st.error) html = card(false, 'Tesla gekoppeld, maar er is een probleem', [esc(st.error), seen], /koppel/i.test(st.error) && 'link', 'Opnieuw koppelen');
+  else html = card(true, st.tracking ? 'Tesla gekoppeld · rit bezig' : 'Tesla gekoppeld', [seen, asleep]);
+  if ($('carState').innerHTML !== html) $('carState').innerHTML = html;
+
+  $('syncRow').hidden = $('help').hidden = !st?.linked;
+  $('syncMsg').textContent = `Elke dag automatisch${st?.synced ? `\nLaatst ${ago(st.synced)}` : ''}`;
+  $('costsNote').textContent = demo ? '' : 'voor jullie allebei';
+  $('relinkMsg').textContent = 'Alleen nodig als er geen metingen meer binnenkomen.';
+  $('rawMsg').textContent = `Wat Tesla doorgeeft, zonder locatie. ${nr(st?.polls?.n ?? 0, 0)} aanvragen deze maand.`;
+  $('connState').textContent = demo ? '' : data ? 'verbonden' : error ? 'geen verbinding' : '';
+  $('costs').hidden = !demo && !data; // gedeelde waarden, dus pas tonen als we ze kennen
+  const before = demo ? $('car') : $('look'); // zonder server is verbinden de eerste stap
+  if (before.nextElementSibling !== $('conn')) before.after($('conn'));
+  for (const k of Object.keys(CFG_FIELDS)) if (!dirty($(k))) $(k).value = $(k).defaultValue = cfg[k];
+}
+
+function openSettings() {
+  $('url').value = server.url; $('key').value = server.key; showKey(false);
+  for (const k of Object.keys(CFG_FIELDS)) { $(k).value = $(k).defaultValue = cfg[k]; fieldError($(k), ''); }
+  fieldError($('url'), ''); fieldError($('key'), '');
+  $('rawout').textContent = '';
+  $('th-' + theme).checked = true;
+  $('conn').open = isDemo() || (!data && Boolean(error));
+  $('help').open = false;
+  renderSettings();
+  sheet.showModal();
+  sheet.scrollTop = 0;
+}
+
+function closeSettings() {
+  const bad = Object.keys(CFG_FIELDS).map($).find((el) => !saveCfg(el));
+  if (bad && Date.now() - shownAt < 700) { bad.focus(); return; } // de fout verschijnt nu pas: laat ze eerst zien
+  sheet.close();
+}
+$('closeSettings').addEventListener('click', closeSettings);
+sheet.addEventListener('cancel', (e) => { e.preventDefault(); closeSettings(); });
+sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSettings(); }); // naast het venster getikt
+
 document.querySelectorAll('input[name="theme"]').forEach((i) => i.addEventListener('change', () => {
   theme = i.value; store.set('theme', theme); applyTheme();
 }));
-$('settingsForm').addEventListener('submit', async (e) => {
-  if (e.submitter?.value === 'cancel') return;
-  const fail = (id, msg) => { e.preventDefault(); $('formErr').textContent = msg; $(id).focus(); }; // venster blijft open
+
+/** Controleer en bewaar één kostenveld. Geeft false terug als de invoer niet klopt. */
+function saveCfg(el) {
+  if (!dirty(el)) { fieldError(el, ''); return true; }
+  const k = el.id, v = el.value.replace(/[€\s]/g, '') || DEFAULT_CFG[k];
+  const msg = v && CFG_FIELDS[k](parseAmount(v));
+  fieldError(el, msg);
+  if (msg) return false;
+  const old = el.defaultValue;
+  el.value = el.defaultValue = v;
+  if (v === old) return true;
+  (async () => {
+    try {
+      if (isDemo()) store.set('cfg', { ...cfg, [k]: v }); else await savePref(server, 'cfg', k, v);
+      cfg[k] = v;
+      await load();
+      $('costsNote').textContent = 'Bewaard ✓';
+      clearTimeout(saveCfg.t); saveCfg.t = setTimeout(renderSettings, 2500);
+    } catch (e) {
+      el.defaultValue = old;
+      if (sheet.open) fieldError(el, `Niet bewaard. ${e.message}`);
+      else { error = `Niet bewaard. ${e.message}`; render(); }
+    }
+  })();
+  return true;
+}
+for (const k of Object.keys(CFG_FIELDS)) $(k).addEventListener('change', (e) => saveCfg(e.target));
+
+// Verbinding
+function showKey(on) {
+  $('key').type = on ? 'text' : 'password';
+  $('showKey').textContent = on ? 'Verberg' : 'Toon';
+  $('showKey').setAttribute('aria-pressed', on);
+}
+$('showKey').addEventListener('click', () => showKey($('key').type === 'password'));
+$('connForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fail = (id, msg) => { fieldError($(id), msg); $(id).focus(); };
+  fieldError($('url'), ''); fieldError($('key'), '');
   let url = $('url').value.trim().replace(/\/+$/, '');
   const key = $('key').value.trim();
   if (url && !/^https?:/.test(url)) url = `https://${url}`;
-  if (Boolean(url) !== Boolean(key)) return fail(key ? 'url' : 'key', key ? 'Vul ook het serveradres in.' : 'Vul ook je sleutel in.');
-  if (url && !(URL.canParse(url) && url.startsWith('https://'))) return fail('url', 'Dit serveradres klopt niet.');
-  const same = url === server.url && key === server.key;
-  const next = { cap: $('cap').value.trim() || DEFAULT_CFG.cap, home: $('home').value.trim() };
-  const changed = Object.keys(next).filter((k) => next[k] !== cfg[k]);
-  server = { url, key };
-  store.set('server', server);
-  if (!same) { data = null; overrides = store.get('overrides', {}); freeCharges = store.get('freeCharges', {}); chargeCosts = store.get('chargeCosts', {}); extraCharges = store.get('extraCharges', {}); }
-  for (const k of changed) await save('cfg', cfg, k, next[k]);
-  if (!error) load();
+  const leave = !url && !key && !isDemo(); // beide leeggemaakt: terug naar de demo
+  if (!leave) {
+    if (!url) return fail('url', 'Vul het serveradres in.');
+    if (!(URL.canParse(url) && url.startsWith('https://'))) return fail('url', 'Dit serveradres klopt niet.');
+    if (!key) return fail('key', 'Vul je sleutel in.');
+  }
+  await busy($('connect'), async () => {
+    try { if (!leave) await fetchMonth({ url, key }, range()); }
+    catch (err) { return err.status === 401 ? fail('key', 'Deze sleutel klopt niet.') : fail('url', err.message); }
+    server = { url, key };
+    store.set('server', server);
+    data = null;
+    overrides = store.get('overrides', {}); freeCharges = store.get('freeCharges', {}); chargeCosts = store.get('chargeCosts', {}); extraCharges = store.get('extraCharges', {});
+    cfg = { ...DEFAULT_CFG, ...store.get('cfg', {}) };
+    await load();
+    $('url').value = url; showKey(false);
+    $('conn').open = isDemo();
+    sheet.scrollTop = 0; $('carState').focus({ preventScroll: true });
+  });
 });
-async function tool(btn, fn) {
-  btn.disabled = true; $('formErr').textContent = '';
-  try { await fn(); } catch (err) { $('formErr').textContent = err.message; }
-  btn.disabled = false;
+
+// Knoppen die op de server wachten
+async function busy(btn, fn) {
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Bezig…';
+  try { return await fn(); } finally { btn.disabled = false; btn.textContent = label; }
 }
-$('link').addEventListener('click', (e) => tool(e.target, async () => { location.href = (await connectTesla(server)).url; }));
-$('sync').addEventListener('click', (e) => tool(e.target, async () => { const r = await syncCharges(server); $('rawout').textContent = `${r.saved} Supercharger-beurten opgehaald.`; load(); }));
-$('raw').addEventListener('click', (e) => tool(e.target, async () => { $('rawout').textContent = JSON.stringify(await fetchRaw(server), null, 1); }));
+const tool = (btn, msg, fn) => busy(btn, async () => { try { await fn(); } catch (err) { $(msg).textContent = err.message; } });
+$('sync').addEventListener('click', (e) => tool(e.target, 'syncMsg', async () => {
+  const r = await syncCharges(server);
+  await load();
+  $('syncMsg').textContent = `Bijgewerkt · ${r.saved} ${r.saved === 1 ? 'beurt' : 'beurten'} in de laatste 60 dagen`;
+}));
+$('raw').addEventListener('click', (e) => tool(e.target, 'rawMsg', async () => { $('rawout').textContent = JSON.stringify(await fetchRaw(server), null, 1); }));
+sheet.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-act="link"]');
+  if (!btn) return;
+  const inCard = $('carState').contains(btn);
+  busy(btn, async () => {
+    try { location.href = (await connectTesla(server)).url; }
+    catch (err) { (inCard ? $('carState').querySelector('p') : $('relinkMsg')).textContent = err.message; }
+  });
+});
 
 // Terug in de app: toon meteen nieuwe ritten en aanpassingen van het andere toestel
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !isDemo() && !sheet.open && !addSheet.open) load(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !isDemo() && !addSheet.open) load(); });
 
 load();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

@@ -23,6 +23,6 @@ cd server && npm ci && npm test   # server, met een nagebootste Tesla
 
 Coördinaten worden meteen omgezet naar een plaatsnaam en niet bewaard. De server stuurt nooit commando's naar de auto.
 
-**Nog niet getest met een echte auto.** Vooral het formaat van Tesla's laadhistoriek (`toCharge` in `server/src/tesla.js`) is niet gedocumenteerd. Controleer met "Ruwe data" in de app.
+**Nog niet getest met een echte auto.** Vooral het formaat van Tesla's laadhistoriek (`toCharge` in `server/src/tesla.js`) is niet gedocumenteerd. Controleer met "Ruwe data" in de app (Instellingen → Hulp bij problemen).
 
 Plaatsnamen: [GeoNames](https://www.geonames.org/) (CC BY 4.0).

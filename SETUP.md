@@ -37,8 +37,8 @@ Het laadrecht is nodig om de laadhistoriek te lezen. De server gebruikt het niet
 
 ## 4. De app
 
-Op elke telefoon, bij Instellingen: vul het serveradres en je **eigen** sleutel in en sla op.
-Bent opent daarna Instellingen opnieuw en tikt op **Koppel Tesla**. Dat hoeft maar één keer.
+Op elke telefoon, bij Instellingen: vul het serveradres en je **eigen** sleutel in en tik op **Verbinden**.
+Bent tikt daarna bovenaan op **Koppel Tesla**. Dat hoeft maar één keer.
 
 ## 5. Hannahs iPhone
 
@@ -55,4 +55,4 @@ De iPhone moet in de auto via bluetooth gekoppeld zijn, zoals voor muziek en bel
 ## 6. Eerste test
 
 Rijd elk één rit van minstens een paar kilometer. Ongeveer een kwartier na het parkeren staat de rit in de app.
-Na een Supercharger-beurt: Instellingen → **Laadbeurten ophalen**, en controleer kWh en bedrag met de Tesla-app.
+Na een Supercharger-beurt: Instellingen → Supercharger-beurten → **Nu ophalen**, en controleer kWh en bedrag met de Tesla-app.

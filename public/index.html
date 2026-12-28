@@ -37,37 +37,70 @@
 </div>
 
 <dialog id="sheet" aria-labelledby="sheetTitle">
-  <form method="dialog" class="sheet" id="settingsForm">
-    <h2 id="sheetTitle">Instellingen</h2>
-    <fieldset class="field"><legend class="sr">Weergave</legend>
-      <span aria-hidden="true">Weergave</span>
-      <div class="theme">
+  <div class="sheet">
+    <header class="sheet-top">
+      <h2 id="sheetTitle">Instellingen</h2>
+      <button type="button" class="icon-btn" id="closeSettings" aria-label="Sluiten"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+
+    <section id="car" aria-label="Auto">
+      <div class="state" id="carState" role="status" tabindex="-1"></div>
+      <div class="set" id="syncRow">
+        <div><b>Supercharger-beurten</b><small id="syncMsg" role="status"></small></div>
+        <button type="button" class="btn" id="sync">Nu ophalen</button>
+      </div>
+    </section>
+
+    <section id="costs" aria-labelledby="costsTitle">
+      <div class="set-head"><h3 id="costsTitle">Kosten</h3><small id="costsNote" role="status"></small></div>
+      <div class="set">
+        <label for="home"><b>Thuisprijs</b><small id="homeHint">Voor laadbeurten zonder bedrag. Laat leeg om elk bedrag zelf in te vullen.</small></label>
+        <span class="unit"><input id="home" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="geen" aria-describedby="homeHint homeErr">€/kWh</span>
+        <small class="err" id="homeErr" role="alert"></small>
+      </div>
+      <div class="set">
+        <label for="cap"><b>Batterij</b><small id="capHint">Model 3 basis is 62. Wijzigen herrekent ook oude ritten.</small></label>
+        <span class="unit"><input id="cap" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-describedby="capHint capErr">kWh</span>
+        <small class="err" id="capErr" role="alert"></small>
+      </div>
+    </section>
+
+    <section id="look" aria-labelledby="lookTitle">
+      <div class="set-head"><h3 id="lookTitle">Weergave</h3><small>alleen op dit toestel</small></div>
+      <div class="theme" role="radiogroup" aria-labelledby="lookTitle">
         <input type="radio" name="theme" id="th-system" value="system"><label for="th-system">Systeem</label>
         <input type="radio" name="theme" id="th-light" value="light"><label for="th-light">Licht</label>
         <input type="radio" name="theme" id="th-dark" value="dark"><label for="th-dark">Donker</label>
       </div>
-    </fieldset>
-    <label class="field" for="url">Serveradres<input id="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="laadkosten.….workers.dev" aria-describedby="formErr"></label>
-    <label class="field" for="key">Jouw sleutel<input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="formErr"></label>
-    <div class="row">
-      <label class="field" for="cap">Accu (kWh)<input id="cap" inputmode="decimal"></label>
-      <label class="field" for="home">Thuisprijs (€/kWh)<input id="home" inputmode="decimal" placeholder="optioneel"></label>
-    </div>
-    <div id="carTools">
-      <p class="privacy" id="carStatus"></p>
-      <div class="actions">
-        <button type="button" class="btn" id="link">Koppel Tesla</button>
-        <button type="button" class="btn" id="sync">Laadbeurten ophalen</button>
-        <button type="button" class="btn" id="raw">Ruwe data</button>
+    </section>
+
+    <details class="fold" id="conn">
+      <summary>Verbinding<small id="connState"></small></summary>
+      <form id="connForm" novalidate>
+        <div class="field"><label for="url">Serveradres</label>
+          <input id="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="laadkosten.….workers.dev" aria-describedby="urlErr">
+          <small class="err" id="urlErr" role="alert"></small></div>
+        <div class="field"><label for="key">Jouw sleutel</label>
+          <span class="secret"><input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="keyHint keyErr"><button type="button" class="link" id="showKey" aria-label="Sleutel tonen" aria-pressed="false">Toon</button></span>
+          <small id="keyHint">Bent en Hannah hebben elk een eigen sleutel.</small>
+          <small class="err" id="keyErr" role="alert"></small></div>
+        <button class="btn primary" id="connect">Verbinden</button>
+      </form>
+    </details>
+
+    <details class="fold" id="help">
+      <summary>Hulp bij problemen<small></small></summary>
+      <div class="set">
+        <div><b>Tesla opnieuw koppelen</b><small id="relinkMsg" role="status"></small></div>
+        <button type="button" class="btn" data-act="link">Koppelen</button>
       </div>
-    </div>
-    <pre id="rawout"></pre>
-    <p class="form-err" id="formErr" role="alert"></p>
-    <div class="actions">
-      <button class="btn" value="cancel" formnovalidate>Sluiten</button>
-      <button class="btn primary" value="save">Opslaan</button>
-    </div>
-  </form>
+      <div class="set">
+        <div><b>Ruwe data</b><small id="rawMsg" role="status"></small></div>
+        <button type="button" class="btn" id="raw">Tonen</button>
+      </div>
+      <pre id="rawout" tabindex="0" aria-label="Ruwe data"></pre>
+    </details>
+  </div>
 </dialog>
 <dialog id="addSheet" aria-labelledby="addTitle">
   <form method="dialog" class="sheet" id="addForm">
