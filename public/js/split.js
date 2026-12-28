@@ -81,8 +81,3 @@ export function splitCosts({ charges, drives }, opts = {}) {
     chargeRows: monthCharges,
   };
 }
-
-/** De eigenaar betaalt de Tesla-factuur; de partner betaalt haar deel terug. */
-export function settlement(result) {
-  return { from: PARTNER, to: OWNER, amount: result.perPerson[PARTNER] };
-}

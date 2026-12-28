@@ -18,7 +18,7 @@ In de repo: **Settings → Secrets and variables → Actions → New repository 
 | `KEY_BENT` | een lang willekeurig wachtwoord (minstens 20 tekens) |
 | `KEY_HANNAH` | een ander lang willekeurig wachtwoord |
 
-Bewaar de twee sleutels in je wachtwoordmanager. Je hebt ze nodig in de app en op de telefoons.
+Bewaar de twee sleutels in je wachtwoordmanager. `KEY_BENT` gebruik je in de app, op beide telefoons. `KEY_HANNAH` dient alleen voor het signaal van Hannahs iPhone (stap 5).
 
 Start daarna **Actions → Server naar Cloudflare → Run workflow**. In het logboek staat het serveradres, bv. `https://laadkosten.jouwnaam.workers.dev`.
 
@@ -37,8 +37,11 @@ Het laadrecht is nodig om de laadhistoriek te lezen. De server gebruikt het niet
 
 ## 4. De app
 
-Op elke telefoon, bij Instellingen: vul het serveradres en je **eigen** sleutel in en tik op **Verbinden**.
-Bent tikt daarna bovenaan op **Koppel Tesla**. Dat hoeft maar één keer.
+Vul op Bents telefoon bij **Instellingen → Verbinding** het serveradres en de sleutel in, tik op **Verbinden** en daarna bovenaan op **Koppel Tesla**. Dat hoeft maar één keer.
+
+Hannah hoeft niets in te vullen: tik bij Instellingen op het deelicoon naast **Ander toestel instellen** en stuur haar de link. Op iPhone opent zij die in Safari en kiest ze **Deel → Zet op beginscherm**. Komt de app daar toch leeg op, plak de link dan in het veld Serveradres.
+
+De link bevat de sleutel: wie hem heeft, kan alles zien en aanpassen.
 
 ## 5. Hannahs iPhone
 

@@ -1,4 +1,4 @@
-import { splitCosts, settlement, OWNER, PARTNER, SHARED, DEFAULT_CAPACITY_KWH } from './split.js';
+import { splitCosts, OWNER, PARTNER, SHARED, DEFAULT_CAPACITY_KWH } from './split.js';
 import { fetchMonth, savePref, connectTesla, syncCharges, fetchRaw } from './api.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,7 +26,7 @@ let theme = store.get('theme', 'system');
 let tab = 'costs';
 let data = null;
 let error = null;
-let lastAmount = null;
+let lastAmounts = {};
 
 const isDemo = () => !(server.url && server.key);
 const range = () => ({ from: Date.UTC(ym.y, ym.m, 1), to: Date.UTC(ym.y, ym.m + 1, 1) });
@@ -120,15 +120,14 @@ function render() {
   else if (st0?.tracking) banners.push(`<span class="pill live">${ico('car')}Rit bezig</span>`);
   if (st0?.linked && st0.error && !error) banners.push(notice(st0.error, ''));
   if (error) banners.push(notice(error, ' role="alert"', true));
+  if (invited && navigator.standalone === false) banners.push(`<span class="pill">${ico('share')}Deel → Zet op beginscherm</span>`); // iPhone, in Safari
   $('banners').innerHTML = banners.join('');
 
   if (!data) { for (const id of ['stats', 'hero', 'split', 'tripsWrap', 'chargesWrap']) $(id).innerHTML = ''; return; }
 
   const r = splitCosts(data, params());
-  const st = settlement(r);
   const own = (n) => r.totals[n].cost;
   renderStats(r);
-  const equal = st.amount < 0.005;
 
   // Nog te doen: korte vraag met aantal, de volledige zin staat in het label
   const chip = (act, icon, text, n, label) => `<button type="button" class="alert" data-act="${act}" aria-label="${label}" title="${label}">${ico(icon)}${text}<b class="num">${n}</b></button>`;
@@ -136,26 +135,25 @@ function render() {
   if (r.unassigned) todo.push(chip('who', 'circle-help', 'Wie reed?', r.unassigned, `${r.unassigned} ${r.unassigned === 1 ? 'rit wacht' : 'ritten wachten'} op een bestuurder, ${eur(r.unassignedCost)} niet meegeteld`));
   if (r.missing) todo.push(chip('charges', 'receipt-euro', 'Bedrag?', r.missing, `${r.missing === 1 ? 'Bedrag van 1 laadbeurt ontbreekt' : `Bedrag van ${r.missing} laadbeurten ontbreekt`}, invullen`));
 
-  // Bedrag
-  $('hero').innerHTML = `
-    <div class="flow">${mii(PARTNER)}${equal ? '<span class="eq">=</span>' : ico('arrow-right')}${mii(OWNER)}<span class="sr">${equal ? 'Alles is gelijk' : `${PARTNER} betaalt ${OWNER}`}</span></div>
-    <div class="amount num" aria-hidden="true">${eur(lastAmount ?? st.amount)}</div>
-    <p class="sub"><span class="inl">${mii(PARTNER)} ${eur(own(PARTNER))}</span> + <span class="inl">½ ${pair()} ${eur(own(SHARED) / 2)}</span></p>
+  // Bedrag per persoon: Hannah links, Bent rechts
+  const half = own(SHARED) / 2;
+  const people = [PARTNER, OWNER];
+  $('hero').innerHTML = `<div class="shares">${people.map((n) => `<div>${mii(n)}<div class="amount num" aria-hidden="true">${eur(lastAmounts[n] ?? r.perPerson[n])}</div>${half ? `<p class="sub num">incl. ½ ${pair()} ${eur(half)}</p>` : ''}</div>`).join('')}</div>
     ${todo.length ? `<div class="todos">${todo.join('')}</div>` : ''}`;
-  countTo($('hero').querySelector('.amount'), st.amount, lastAmount);
-  lastAmount = st.amount;
-  const status = equal ? `Alles is gelijk in ${label}` : `${PARTNER} betaalt ${OWNER} ${eur(st.amount)} voor ${label}`;
+  $('hero').querySelectorAll('.amount').forEach((el, k) => countTo(el, r.perPerson[people[k]], lastAmounts[people[k]]));
+  lastAmounts = { ...r.perPerson };
+  const status = `${label}: ${people.map((n) => `${n} ${eur(r.perPerson[n])}`).join(', ')}`;
   if ($('sr').textContent !== status) $('sr').textContent = status;
 
-  // Verdeling
+  // Verdeling: Hannah links, Bent rechts, zoals bij de bedragen
   const sum = own(OWNER) + own(SHARED) + own(PARTNER);
   const grow = (n) => (sum > 0 ? own(n) / sum : 0);
-  const leg = (name) => `<div>${face(name)}<span class="sr">${name}</span><b class="num">${eur(r.totals[name].cost)}</b><small class="num">${nr(r.totals[name].km, 0)} km</small></div>`;
+  const leg = (name) => `<div class="l-${name.toLowerCase()}">${face(name)}<span class="sr">${name}</span><b class="num">${eur(r.totals[name].cost)}</b><small class="num">${nr(r.totals[name].km, 0)} km</small></div>`;
   const kwh = r.rows.reduce((s, x) => s + x.kwh, 0);
   $('split').innerHTML = `
-    <div class="bar" role="img" aria-label="Verdeling: ${OWNER} ${eur(own(OWNER))}, samen ${eur(own(SHARED))}, ${PARTNER} ${eur(own(PARTNER))}">
-      <i class="s-bent" style="flex-grow:${grow(OWNER)}"></i><i class="s-samen" style="flex-grow:${grow(SHARED)}"></i><i class="s-hannah" style="flex-grow:${grow(PARTNER)}"></i></div>
-    <div class="legend">${leg(OWNER)}${leg(SHARED)}${leg(PARTNER)}</div>
+    <div class="bar" role="img" aria-label="Verdeling: ${PARTNER} ${eur(own(PARTNER))}, samen ${eur(own(SHARED))}, ${OWNER} ${eur(own(OWNER))}">
+      <i class="s-hannah" style="flex-grow:${grow(PARTNER)}"></i><i class="s-samen" style="flex-grow:${grow(SHARED)}"></i><i class="s-bent" style="flex-grow:${grow(OWNER)}"></i></div>
+    <div class="legend">${leg(PARTNER)}${leg(SHARED)}${leg(OWNER)}</div>
     <div class="facts num"><span title="Gefactureerd">${ico('receipt-euro', 'Gefactureerd')}${eur(r.actual)}</span><span title="Verbruikt">${ico('zap', 'Verbruikt')}${nr(kwh)} kWh</span>${countTrips(r.rows.length)}</div>`;
 
   // Laadbeurten
@@ -182,7 +180,7 @@ function render() {
     const open = !x.driver;
     const route = routeText(x);
     const parts = [...(route ? [dtf.format(x.at)] : []), `${nr(x.km, 0)} km`, `${nr(x.kwh)} kWh`];
-    const radios = [OWNER, SHARED, PARTNER].map((n) => `<input type="radio" name="d${x.at}" id="d${x.at}-${n}" value="${n}"${x.driver === n ? ' checked' : ''}><label for="d${x.at}-${n}">${face(n)}<span class="sr">${n}</span></label>`).join('');
+    const radios = [PARTNER, SHARED, OWNER].map((n) => `<input type="radio" name="d${x.at}" id="d${x.at}-${n}" value="${n}"${x.driver === n ? ' checked' : ''}><label for="d${x.at}-${n}">${face(n)}<span class="sr">${n}</span></label>`).join('');
     return `<li class="trip${open ? ' open' : ''}" data-at="${x.at}" data-who="${x.driver ?? ''}">
       <button type="button" class="trip-row" aria-expanded="${open}">
         <span class="who">${x.driver ? face(x.driver) : '<span class="mii ph" aria-hidden="true">?</span>'}</span>
@@ -209,7 +207,7 @@ function renderStats(r) {
   $('stats').innerHTML = `
     <div class="amount num">${nr(km, 0)}<small> km</small></div>
     <p class="sub">${countTrips(r.rows.length)}</p>
-    <ul class="people">${row(OWNER, mii(OWNER), OWNER)}${row(PARTNER, mii(PARTNER), PARTNER)}${row(SHARED, pair(), SHARED)}${r.unassigned ? row('Onbekend', '<span class="mii ph" aria-hidden="true">?</span>', 'Nog geen bestuurder') : ''}</ul>`;
+    <ul class="people">${row(PARTNER, mii(PARTNER), PARTNER)}${row(OWNER, mii(OWNER), OWNER)}${row(SHARED, pair(), SHARED)}${r.unassigned ? row('Onbekend', '<span class="mii ph" aria-hidden="true">?</span>', 'Nog geen bestuurder') : ''}</ul>`;
 }
 
 function showTab(name) {
@@ -317,7 +315,7 @@ function renderSettings() {
   const seen = st?.seen ? `Laatste meting ${ago(st.seen)}` : 'Nog geen meting. Open de Tesla-app om de auto wakker te maken.';
   const asleep = st?.seen && Date.now() - st.seen > 2 * 3600000 ? 'Slaapt de auto, dan wordt er niet gemeten.' : '';
   let html;
-  if (demo) html = card(false, 'Je ziet demo-data', ['Vul hieronder het serveradres en je sleutel in om jullie eigen ritten te zien.']);
+  if (demo) html = card(false, 'Je ziet demo-data', ['Open de link die je kreeg, of vul hieronder het serveradres en de sleutel in.']);
   else if (!data) html = error ? card(false, 'Geen gegevens', [esc(error)], 'retry', 'Opnieuw proberen') : card(true, 'Gegevens laden…', []);
   else if (!st?.linked) html = card(false, 'Tesla nog niet gekoppeld', ['Log één keer in met het Tesla-account van de auto.'], 'link', 'Koppel Tesla');
   else if (st.error) html = card(false, 'Tesla gekoppeld, maar er is een probleem', [esc(st.error), seen], /koppel/i.test(st.error) && 'link', 'Opnieuw koppelen');
@@ -325,6 +323,8 @@ function renderSettings() {
   put($('carState'), html);
 
   $('syncRow').hidden = $('help').hidden = !st?.linked;
+  $('shareRow').hidden = demo || !data;
+  $('shareMsg').textContent = 'Met deze link staat alles meteen goed';
   $('syncMsg').textContent = `Automatisch${st?.synced ? ` · ${ago(st.synced)}` : ' elke dag'}`;
   put($('costsNote'), demo ? '' : `${pair()}<span class="sr">voor jullie allebei</span>`);
   $('relinkMsg').textContent = 'Als er geen metingen meer binnenkomen';
@@ -390,6 +390,47 @@ function saveCfg(el) {
 for (const k of Object.keys(CFG_FIELDS)) $(k).addEventListener('change', (e) => saveCfg(e.target));
 
 // Verbinding
+/** Maak van een ingetikt adres een https-adres zonder slash op het einde; null als het niet klopt. */
+function cleanUrl(v) {
+  let url = v.trim().replace(/\/+$/, '');
+  if (!/^https?:/.test(url)) url = `https://${url}`;
+  return URL.canParse(url) && url.startsWith('https://') ? url : null;
+}
+/** De deellink draagt adres en sleutel achter #, dat deel gaat nooit naar een webserver. */
+const shareLink = () => `${location.origin}${location.pathname}#${new URLSearchParams({ sleutel: server.key, server: server.url.replace('https://', '') })}`;
+function readInvite(text) {
+  const q = new URLSearchParams(text.split('#')[1] ?? '');
+  const key = q.get('sleutel'), url = q.get('server') && cleanUrl(q.get('server'));
+  return key && url ? { url, key } : null;
+}
+/** App geopend via een deellink: neem de verbinding over. Dezelfde link telt maar één keer, zodat latere wijzigingen blijven. */
+function acceptInvite() {
+  const invite = readInvite(location.hash);
+  if (!invite) return false;
+  if (store.get('invite') !== location.hash) {
+    if (isDemo() || invite.url === server.url || confirm(`De app verbinden met ${new URL(invite.url).host}?`)) {
+      server = invite;
+      store.set('server', server);
+    }
+    store.set('invite', location.hash);
+  }
+  // In Safari op iPhone blijft de link staan: die gaat mee naar het beginscherm.
+  if (navigator.standalone !== false) history.replaceState(null, '', location.pathname);
+  return true;
+}
+addEventListener('hashchange', () => { if (readInvite(location.hash)) location.reload(); });
+$('url').addEventListener('input', () => { // deellink geplakt in plaats van een adres
+  const invite = readInvite($('url').value);
+  if (invite) { $('url').value = invite.url; $('key').value = invite.key; $('connForm').requestSubmit(); }
+});
+$('share').addEventListener('click', async () => {
+  const url = shareLink();
+  try {
+    if (navigator.share) { await navigator.share({ title: 'TortelTesla', url }); return; }
+    await navigator.clipboard.writeText(url);
+    $('shareMsg').textContent = 'Link gekopieerd';
+  } catch (e) { if (e.name !== 'AbortError') $('shareMsg').textContent = 'Delen is niet gelukt.'; }
+});
 function showKey(on) {
   $('key').type = on ? 'text' : 'password';
   $('showKey').innerHTML = ico(on ? 'eye-off' : 'eye');
@@ -400,14 +441,13 @@ $('connForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const fail = (id, msg) => { fieldError($(id), msg); $(id).focus(); };
   fieldError($('url'), ''); fieldError($('key'), '');
-  let url = $('url').value.trim().replace(/\/+$/, '');
-  const key = $('key').value.trim();
-  if (url && !/^https?:/.test(url)) url = `https://${url}`;
-  const leave = !url && !key && !isDemo(); // beide leeggemaakt: terug naar de demo
+  const typed = $('url').value.trim(), key = $('key').value.trim();
+  const url = typed && cleanUrl(typed);
+  const leave = !typed && !key && !isDemo(); // beide leeggemaakt: terug naar de demo
   if (!leave) {
-    if (!url) return fail('url', 'Vul het serveradres in.');
-    if (!(URL.canParse(url) && url.startsWith('https://'))) return fail('url', 'Dit serveradres klopt niet.');
-    if (!key) return fail('key', 'Vul je sleutel in.');
+    if (!typed) return fail('url', 'Vul het serveradres in.');
+    if (!url) return fail('url', 'Dit serveradres klopt niet.');
+    if (!key) return fail('key', 'Vul de sleutel in.');
   }
   await busy($('connect'), async () => {
     try { if (!leave) await fetchMonth({ url, key }, range()); }
@@ -450,5 +490,6 @@ sheet.addEventListener('click', (e) => {
 // Terug in de app: toon meteen nieuwe ritten en aanpassingen van het andere toestel
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !isDemo() && !addSheet.open) load(); });
 
+const invited = acceptInvite();
 load();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

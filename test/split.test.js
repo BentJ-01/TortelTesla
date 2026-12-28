@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { splitCosts, settlement, canonicalDriver } from '../public/js/split.js';
+import { splitCosts, canonicalDriver } from '../public/js/split.js';
 
 const charges = [{ at: 0, energyKwh: 50, cost: 20 }, { at: 100, energyKwh: 40, cost: 22 }];
 const d = (at, driver, s, e) => ({ at, driver, km: 10, startBattery: s, endBattery: e, energyKwh: null });
@@ -10,7 +10,7 @@ test('gebruikt prijs van de vorige laadbeurt', () => {
   const r = splitCosts({ charges, drives: [d(10, 'Bent', 80, 60), d(20, 'Hannah', 60, 54), d(110, 'Hannah', 90, 75)] }, { capacityKwh: 75 });
   close(r.totals.Bent.cost, 6); // 15 kWh à 0,40
   close(r.totals.Hannah.cost, 1.8 + 11.25 * 0.55); // 4,5 kWh à 0,40 + 11,25 kWh à 0,55
-  close(settlement(r).amount, r.perPerson.Hannah);
+  close(r.perPerson.Hannah, r.totals.Hannah.cost);
 });
 
 test('Samen wordt 50/50 verdeeld', () => {
@@ -31,7 +31,7 @@ test('onbekende bestuurder telt niet mee in de afrekening', () => {
   const r = splitCosts({ charges, drives: [d(10, null, 80, 60)] });
   assert.equal(r.unassigned, 1);
   assert.ok(r.unassignedCost > 0);
-  close(settlement(r).amount, 0);
+  close(r.perPerson.Hannah, 0);
 });
 
 test('thuisladen zonder kosten valt terug op vaste prijs', () => {
