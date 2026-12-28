@@ -16,7 +16,7 @@ cd server && npm ci && npm test   # server, met een nagebootste Tesla
 ## Hoe een rit ontstaat
 
 1. De server kijkt zelf naar kilometerstand en batterij: elke 5 minuten tijdens een rit, elke 10 tot 30 minuten als de auto stilstaat, 's nachts elk uur. Een slapende auto wordt niet gewekt.
-2. Hannahs iPhone stuurt bij het verbinden met de auto `POST /start` met haar sleutel: die rit is van haar. Zonder signaal is een rit van Bent. In de app pas je dat aan.
+2. Hannahs iPhone opent bij het verbinden met de auto haar persoonlijke link (`/start/…`): die rit is van haar. Zonder signaal is een rit van Bent. In de app pas je dat aan.
 3. Elke rit begint waar de vorige eindigde, in km en in batterij%. Verlies tijdens stilstand zit dus vanzelf in een rit.
 4. Supercharger-beurten worden dagelijks opgehaald. Ander laden (Allego, thuis, ...) wordt afgeleid uit een gestegen batterijpeil; het bedrag vul je in de app in.
 5. Elke aanvraag bij Tesla telt mee in een maandbudget van 4000 (ongeveer $8, onder de korting van $10). Het tempo past zich aan wat er overblijft; is het op, dan stopt het meten tot de volgende maand en worden de km daarna bijgeteld.

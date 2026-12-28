@@ -131,6 +131,30 @@ test('volgt de auto vanzelf; signaal van Hannah bepaalt de bestuurder', async ()
   assert.ok(d.status.polls.n > 3);
 });
 
+test('link voor Hannahs iPhone: meldt alleen dat zij instapt', async () => {
+  const before = (await data()).status;
+  assert.match(before.startCode, /^\w{32}$/);
+  const open = (code, init) => mf.dispatchFetch(`https://laadkosten.test/start/${code}`, init);
+  assert.equal((await open('0'.repeat(32))).status, 404);
+  assert.equal((await open('kort')).status, 401);
+  assert.equal((await open(before.startCode, { headers: { 'user-agent': 'WhatsApp/2.26' } })).status, 200); // voorbeeld in een chat
+  assert.deepEqual((await data()).status.phones, before.phones);
+
+  const at = Date.now();
+  for (const method of ['GET', 'POST']) assert.equal((await open(before.startCode, { method, headers: { 'user-agent': 'BackgroundShortcutRunner/3000 CFNetwork/3800 Darwin/26' } })).status, 200);
+  const { status } = await data();
+  assert.ok(status.phones.Hannah >= at);
+  assert.equal(status.startCode, before.startCode);
+  assert.equal((await api('GET', '/data?from=1&to=2', { key: before.startCode })).status, 401); // geen toegang tot gegevens
+
+  const km = car.odo;
+  Object.assign(car, { shift: 'D', present: true });
+  await until(async () => (await data()).status.tracking);
+  Object.assign(car, { odo: km + 8, shift: 'P', present: false });
+  const d = await until(async () => { const x = await data(); return !x.status.tracking && x.drives.at(-1).km > 7.9 && x.drives.at(-1).km < 8.1 && x; });
+  assert.equal(d.drives.at(-1).driver, 'Hannah');
+});
+
 test('Supercharger-beurten ophalen, zonder dubbels', async () => {
   const at = Date.now() - 36e5;
   history = [{ sessionId: 7, chargeStartDateTime: new Date(at).toISOString(), chargeStopDateTime: new Date(at + 18e5).toISOString(), siteLocationName: 'Antwerpen', fees: [{ feeType: 'CHARGING', uom: 'kwh', usageBase: 40, totalDue: 18, currencyCode: 'EUR' }, { feeType: 'PARKING', uom: 'min', usageBase: 0, totalDue: 0 }] }, { fees: null }];

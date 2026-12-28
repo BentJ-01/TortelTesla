@@ -264,7 +264,15 @@ dialog { max-height: calc(100dvh - env(safe-area-inset-top) - 24px); overscroll-
 .set small { display: block; text-wrap: pretty; }
 .set > .i { width: 22px; height: 22px; color: var(--muted); }
 .set-head .mii { --s: 24px; }
-.set-head .i, #connState .i { width: 20px; height: 20px; }
+.set-head .i, #connState .i, #phoneState .i { width: 20px; height: 20px; }
+.lead { margin: 0 0 8px; color: var(--muted); font-size: .95rem; text-wrap: pretty; }
+.steps { list-style: none; margin: 0; padding: 0 0 12px; counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr auto; gap: 14px; align-items: center; min-height: 60px; padding: 8px 0; }
+.steps li + li { border-top: 1px solid var(--line); }
+.steps li::before { content: counter(s); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface); font-weight: 700; font-size: .9rem; }
+.steps b { font-weight: 600; }
+.steps small { display: block; color: var(--muted); }
+.steps div .i { width: 16px; height: 16px; vertical-align: -2px; }
 .unit { display: grid; grid-template-columns: 84px 3.4em; gap: 8px; align-items: center; font-size: .9rem; color: var(--muted); }
 .unit input { width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); font-size: 1rem; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 #sheet .err { grid-column: 2 / -1; color: var(--warn); font-weight: 600; }

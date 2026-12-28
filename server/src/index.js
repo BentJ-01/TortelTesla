@@ -8,6 +8,8 @@ const DAY = 86400000;
 const RESERVE = 150; // aanvragen per maand die we overhouden voor laadbeurten en koppelen
 const KEY_PATH = '/.well-known/appspecific/com.tesla.3p.public-key.pem';
 
+const PREVIEW = /bot|whatsapp|facebookexternalhit|preview/i; // chat-apps openen een link zelf voor een voorbeeld
+
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const page = (text, status = 200) => new Response(
   `<!DOCTYPE html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TortelTesla</title><body style="font:18px system-ui;max-width:28em;margin:20vh auto;padding:0 20px"><p>${text}</p>`,
@@ -34,6 +36,13 @@ export default {
     if (req.method === 'GET' && url.pathname === '/tesla/callback') {
       const error = await car.finishLogin(url.searchParams.get('state'), url.searchParams.get('code'), `${url.origin}/tesla/callback`);
       return error ? page(`Koppelen is niet gelukt. ${escapeHtml(error)} Start opnieuw vanuit de app.`, 400) : page('Gelukt, de auto is gekoppeld. Je mag dit venster sluiten.');
+    }
+
+    // Persoonlijke link voor Hannahs iPhone: kan alleen melden dat zij instapt, niets lezen of wijzigen.
+    const ring = ['GET', 'POST'].includes(req.method) && url.pathname.match(/^\/start\/(\w{32})$/);
+    if (ring) {
+      if (PREVIEW.test(req.headers.get('user-agent') ?? '')) return page('Deze link hoort in de app Opdrachten op de iPhone.');
+      return await car.ring(ring[1]) ? page('Gelukt. Als de auto nu vertrekt, staat de rit op naam van Hannah.') : page('Deze link klopt niet. Kopieer hem opnieuw in de app.', 404);
     }
 
     const cors = { 'access-control-allow-origin': env.APP_ORIGIN, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT', 'access-control-max-age': '86400', vary: 'origin' };
@@ -191,10 +200,20 @@ export class Car extends DurableObject {
   // --- Ritten volgen ---
   start(driver) {
     return this.serial(async () => {
+      this.put('phones', { ...this.get('phones'), [driver]: Date.now() });
       this.put('state', signal(this.state(), driver, Date.now()));
       this.put('tries', 0);
       await this.ctx.storage.setAlarm(Date.now()); // antwoord de telefoon meteen, meet daarna
     });
+  }
+  startCode() {
+    if (!this.get('startCode')) this.put('startCode', crypto.randomUUID().replaceAll('-', ''));
+    return this.get('startCode');
+  }
+  async ring(code) {
+    if (!await sameKey(code, this.startCode())) return false;
+    await this.start('Hannah');
+    return true;
   }
   alarm() {
     return this.serial(async () => {
@@ -310,7 +329,7 @@ export class Car extends DurableObject {
     return {
       drives, charges,
       prefs: Object.fromEntries(Object.keys(PREFS).map((k) => [k, this.prefs(k)])),
-      status: { linked: this.linked(), tracking: Boolean(this.state().trip), seen: this.get('seen'), synced: this.get('synced'), error: this.get('error'), polls: this.get('polls') },
+      status: { linked: this.linked(), tracking: Boolean(this.state().trip), seen: this.get('seen'), synced: this.get('synced'), error: this.get('error'), polls: this.get('polls'), startCode: this.startCode(), phones: this.get('phones') },
     };
   }
   /** Om veldnamen te controleren: zonder VIN, locatie of namen. */
