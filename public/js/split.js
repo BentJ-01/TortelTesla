@@ -86,13 +86,16 @@ const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels'
 const QUARTER = 15 * 60000;
 /** Zo lang moet de auto op één dag van huis zijn om als dag te tellen. */
 export const DAY_HOURS = 4;
+/** Naam voor rijtijd in de lijst van plaatsen. */
+export const DRIVING = 'rijden';
 const placeKey = (p) => p.trim().toLowerCase();
 
 /**
  * Hoelang de auto per persoon van huis was, want alleen dan kan de ander hem niet gebruiken.
  * Rijden telt altijd. Staat hij geparkeerd buiten alle thuisplaatsen, dan telt die tijd voor wie er
  * het laatst mee reed. Een onbekende plaats telt niet.
- * homes = bv. "Gent, Oostende"; before = de laatste rit vóór de periode.
+ * Zonder bereik na het parkeren sluit de server een rit te laat af; daarom is de rijtijd begrensd.
+ * homes = bv. "Gent, Oostende"; before = de laatste rit vóór de periode (met km).
  */
 export function usageDays(rows, { range, homes, before = null, now = Date.now() }) {
   const until = Math.min(now, range.to);
@@ -101,17 +104,24 @@ export function usageDays(rows, { range, homes, before = null, now = Date.now() 
   const away = {}; // persoon → dag → ms
   trips.forEach((r, i) => {
     const next = trips[i + 1]?.at ?? until;
-    const end = r.endAt ?? r.at + ((r.km ?? 0) / 50) * 3600000;
-    const to = Math.min(until, r.to && !home.has(placeKey(r.to)) ? next : Math.min(end, next));
-    const days = (away[r.driver ?? 'Onbekend'] ??= {});
-    for (let t = Math.max(r.at, range.from); t < to; t += QUARTER) {
-      const day = dayFormat.format(t); // kalenderdag in België
-      days[day] = (days[day] ?? 0) + Math.min(QUARTER, to - t);
-    }
+    const km = r.km ?? 0;
+    const end = Math.min(r.endAt ?? r.at + (km / 50) * 3600000, r.at + (km / 15 + 0.5) * 3600000, next, until);
+    const { days, places } = (away[r.driver ?? 'Onbekend'] ??= { days: {}, places: {} });
+    const count = (from, to, place) => {
+      for (let t = Math.max(from, range.from); t < to; t += QUARTER) {
+        const day = dayFormat.format(t); // kalenderdag in België
+        const ms = Math.min(QUARTER, to - t);
+        days[day] = (days[day] ?? 0) + ms;
+        places[place] = (places[place] ?? 0) + ms / 3600000;
+      }
+    };
+    count(r.at, end, DRIVING);
+    if (r.to && !home.has(placeKey(r.to))) count(end, Math.min(next, until), r.to);
   });
-  return Object.fromEntries(Object.entries(away).map(([who, perDay]) => {
+  return Object.fromEntries(Object.entries(away).map(([who, { days: perDay, places }]) => {
     const days = Object.keys(perDay).filter((d) => perDay[d] >= DAY_HOURS * 3600000);
     return [who, {
+      places: Object.entries(places).sort((a, b) => b[1] - a[1]), // [plaats, uren], langste eerst
       hours: Object.values(perDay).reduce((n, ms) => n + ms, 0) / 3600000,
       days: days.length, weekend: days.filter((d) => [0, 6].includes(new Date(d).getUTCDay())).length,
     }];

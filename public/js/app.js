@@ -205,11 +205,12 @@ function renderStats(r) {
   const used = homes ? usageDays(r.rows, { range: range(), homes, before, now: isDemo() ? range().to : Date.now() }) : null; // zonder thuisplaats weten we niet wat 'weg' is
   const row = (name, avatar, label) => {
     const t = r.totals[name];
-    const u = used?.[name] ?? { hours: 0, days: 0, weekend: 0 };
+    const u = used?.[name] ?? { hours: 0, days: 0, weekend: 0, places: [] };
     return `<li class="p-${name.toLowerCase()}">${avatar}<div class="st"><span class="sr">${label}: </span>
       <div class="st-n num"><b>${nr(t.km, 0)} km</b>${countTrips(t.drives)}</div>
       <div class="st-bar" aria-hidden="true"><i style="width:${max > 0 ? (t.km / max) * 100 : 0}%"></i></div>
-      ${used ? `<small class="num">${ico('clock')}${hoursAway(u.hours)} van huis${u.days ? ` · ${u.days} ${u.days === 1 ? 'dag' : 'dagen'}${u.weekend ? ` (${u.weekend} weekend)` : ''}` : ''}</small>` : ''}</div></li>`;
+      ${used ? `<small class="num">${ico('clock')}${hoursAway(u.hours)} van huis${u.days ? ` · ${u.days} ${u.days === 1 ? 'dag' : 'dagen'}${u.weekend ? ` (${u.weekend} weekend)` : ''}` : ''}</small>` : ''}
+      ${u.places.length ? `<p class="where num">${u.places.slice(0, 4).map(([p, h]) => `${esc(p)} ${hoursAway(h)}`).join(' · ')}</p>` : ''}</div></li>`;
   };
   $('stats').innerHTML = `
     <div class="amount num">${nr(km, 0)}<small> km</small></div>

@@ -141,6 +141,7 @@ export function step(state, reading, { cap = 62 } = {}) {
   }
 
   // Staat stil
+  if (r.place) s.last.place = r.place; // zelfde plek: een ontbrekende of oude naam wordt zo verbeterd
   const st = s.stand;
   st.at = r.at;
   if (st.peak - st.low < CHARGED && r.p < st.low) st.low = st.peak = r.p;

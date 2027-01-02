@@ -106,10 +106,21 @@ test('dagen: alleen tijd buiten de thuisplaatsen telt, voor wie het laatst reed'
 
 test('dagen: nu nog weg, en al weg bij het begin van de maand', () => {
   const { from } = jan, opts = { range: jan, homes: 'Gent', now: from + 16 * H };
-  close(usageDays([{ at: from + 10 * H, endAt: from + 11 * H, driver: 'Hannah', from: 'Gent', to: 'Luik' }], opts).Hannah.hours, 6);
-  const before = { at: from - 30 * H, endAt: from - 29 * H, driver: 'Hannah', to: 'Luik' };
-  const u = usageDays([{ at: from + 10 * H, endAt: from + 11 * H, driver: 'Bent', from: 'Luik', to: 'Gent' }], { ...opts, before });
+  close(usageDays([{ at: from + 10 * H, endAt: from + 11 * H, km: 50, driver: 'Hannah', from: 'Gent', to: 'Luik' }], opts).Hannah.hours, 6);
+  const before = { at: from - 30 * H, endAt: from - 29 * H, km: 50, driver: 'Hannah', to: 'Luik' };
+  const u = usageDays([{ at: from + 10 * H, endAt: from + 11 * H, km: 50, driver: 'Bent', from: 'Luik', to: 'Gent' }], { ...opts, before });
   close(u.Hannah.hours, 10); close(u.Bent.hours, 1);
   close(usageDays([], { ...opts, before }).Hannah.hours, 16);
   assert.equal(usageDays([], { ...opts, before: { ...before, to: 'Gent' } }).Hannah.hours, 0);
+});
+
+test('dagen: te laat afgesloten rit telt niet als uren rijden, en je ziet waar de uren vandaan komen', () => {
+  const { from } = jan, opts = { range: jan, homes: 'Gent', now: from + 40 * H };
+  const u = usageDays([
+    { at: from + 2 * H, endAt: from + 16 * H, km: 6, driver: 'Bent', to: 'Gent' },
+    { at: from + 20 * H, endAt: from + 21 * H, km: 50, driver: 'Bent', to: 'Luik' }, { at: from + 24 * H, endAt: from + 25 * H, km: 50, driver: 'Bent', to: 'Gent' },
+  ], opts).Bent;
+  close(u.hours, 0.9 + 5);
+  assert.deepEqual(u.places.map(([p]) => p), ['Luik', 'rijden']);
+  close(u.places[0][1], 3);
 });

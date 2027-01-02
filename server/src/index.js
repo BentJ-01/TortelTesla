@@ -243,6 +243,8 @@ export class Car extends DurableObject {
     this.ctx.storage.transactionSync(() => {
       for (const t of out.trips) this.addTrip(t);
       this.put('state', out.state);
+      const { last } = out.state;
+      if (last?.place) this.sql.exec('UPDATE trips SET to_place = ? WHERE end_at = ? AND to_place IS NOT ?', last.place, last.at, last.place);
       this.put('tries', reading ? 0 : this.get('tries', 0) + 1);
       if (reading) this.put('seen', now);
       if (reading || asleep) this.put('error', null);
@@ -328,7 +330,7 @@ export class Car extends DurableObject {
     ].filter((c) => c.at >= back && c.at < to).sort((a, b) => a.at - b.at);
     // De rit vóór deze periode: wie de auto toen ergens liet staan, had hem bij het begin nog
     const b = this.sql.exec('SELECT * FROM trips WHERE at < ? ORDER BY at DESC LIMIT 1', from).toArray()[0];
-    const before = b ? { at: b.at, endAt: b.end_at, driver: b.driver, to: b.to_place } : null;
+    const before = b ? { at: b.at, endAt: b.end_at, km: b.km, driver: b.driver, to: b.to_place } : null;
     return {
       drives, charges, before,
       prefs: Object.fromEntries(Object.keys(PREFS).map((k) => [k, this.prefs(k)])),

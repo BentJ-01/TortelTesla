@@ -31,7 +31,7 @@ async function fakeTesla(req) {
     if (car.asleep) return new Response('{}', { status: 408 });
     return Response.json({ response: {
       charge_state: { battery_level: car.soc, battery_range: car.soc * 3, charging_state: 'Disconnected', charge_energy_added: 0 },
-      drive_state: { shift_state: car.shift, latitude: 51.309, longitude: 4.89 },
+      drive_state: { shift_state: car.shift, latitude: car.at?.[0] ?? 51.309, longitude: car.at?.[1] ?? 4.89 },
       vehicle_state: { odometer: car.odo / 1.609344, is_user_present: car.present } } });
   }
   if (u.pathname === '/api/1/dx/charging/history') return Response.json({ data: history });
@@ -133,6 +133,14 @@ test('volgt de auto vanzelf; signaal van Hannah bepaalt de bestuurder', async ()
   assert.equal(d.status.error, null);
   assert.ok(seen.refresh > 0);
   assert.ok(d.status.polls.n > 3);
+
+  // Zelfde plek, maar de naam was fout: de laatste rit wordt verbeterd, de vorige niet
+  for (const [at, name] of [[[51.0543, 3.7174], 'Gent'], [null, 'Vosselaar']]) {
+    car.at = at;
+    const x = await until(async () => { const y = await data(); return y.drives[1].to === name && y; });
+    assert.equal(x.drives.length, 2);
+    assert.equal(x.drives[0].to, 'Vosselaar');
+  }
 });
 
 test('link voor Hannahs iPhone: meldt alleen dat zij instapt', async () => {

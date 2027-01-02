@@ -290,3 +290,4 @@ dialog { max-height: calc(100dvh - env(safe-area-inset-top) - 24px); overscroll-
 #rawout { margin-bottom: 24px; }
 .st small { display: flex; align-items: center; gap: 6px; margin-top: 10px; color: var(--muted); font-size: .85rem; }
 #stats > .pill { margin-top: 16px; }
+.st .where { margin: 4px 0 0 22px; color: var(--muted); font-size: .8rem; }
