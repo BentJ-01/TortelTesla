@@ -1,4 +1,4 @@
-import { splitCosts, usageDays, canonicalDriver, OWNER, PARTNER, SHARED, DEFAULT_CAPACITY_KWH } from './split.js';
+import { splitCosts, usageDays, isHome, canonicalDriver, OWNER, PARTNER, SHARED, DEFAULT_CAPACITY_KWH } from './split.js';
 import { fetchMonth, savePref, connectTesla, syncCharges, fetchRaw } from './api.js';
 
 const $ = (id) => document.getElementById(id);
@@ -41,11 +41,14 @@ function applyTheme() {
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 applyTheme();
 
+let saving = Promise.resolve(); // laden wacht hierop, anders komt de oude keuze terug
 /** Bewaar een aanpassing: gedeeld via de server, of lokaal in de demo. value null = wissen. */
 async function save(kind, all, key, value) {
   if (value === null) delete all[key]; else all[key] = value;
   if (isDemo()) { store.set(kind, all); return; }
-  try { await savePref(server, kind, key, value); }
+  const sent = savePref(server, kind, key, value);
+  saving = Promise.allSettled([saving, sent]);
+  try { await sent; }
   catch (e) { await load(); error = `Niet bewaard. ${e.message}`; render(); }
 }
 
@@ -63,6 +66,7 @@ async function load() {
       const shift = from - DEMO_REF; // demo-data verschuift mee naar de gekozen maand
       data = { drives: s.drives.map((x) => ({ ...x, at: x.at + shift })), charges: s.charges.map((x) => ({ ...x, at: x.at + shift })) };
     } else {
+      await saving;
       const d = await fetchMonth(server, { from, to });
       if (id !== loads) return; // ondertussen is een andere maand gekozen
       data = d;
@@ -203,6 +207,9 @@ function renderStats(r) {
   const b = data.before;
   const before = b && { ...b, driver: overrides[b.at] ?? canonicalDriver(b.driver) };
   const used = homes ? usageDays(r.rows, { range: range(), homes, before, now: isDemo() ? range().to : Date.now() }) : null; // zonder thuisplaats weten we niet wat 'weg' is
+  // Stond de auto bij het begin van de maand al ergens anders? Toon van welke rit dat komt.
+  const carried = before?.to && homes && !isHome(before.to, homes) ? before : null;
+  const since = new Intl.DateTimeFormat('nl-BE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const row = (name, avatar, label) => {
     const t = r.totals[name];
     const u = used?.[name] ?? { hours: 0, days: 0, weekend: 0, places: [] };
@@ -210,7 +217,8 @@ function renderStats(r) {
       <div class="st-n num"><b>${nr(t.km, 0)} km</b>${countTrips(t.drives)}</div>
       <div class="st-bar" aria-hidden="true"><i style="width:${max > 0 ? (t.km / max) * 100 : 0}%"></i></div>
       ${used ? `<small class="num">${ico('clock')}${hoursAway(u.hours)} van huis${u.days ? ` · ${u.days} ${u.days === 1 ? 'dag' : 'dagen'}${u.weekend ? ` (${u.weekend} weekend)` : ''}` : ''}</small>` : ''}
-      ${u.places.length ? `<p class="where num">${u.places.slice(0, 4).map(([p, h]) => `${esc(p)} ${hoursAway(h)}`).join(' · ')}</p>` : ''}</div></li>`;
+      ${u.places.length ? `<p class="where num">${u.places.slice(0, 4).map(([p, h]) => `${esc(p)} ${hoursAway(h)}`).join(' · ')}</p>` : ''}
+      ${carried && (carried.driver ?? 'Onbekend') === name ? `<p class="where num">${esc(carried.to)} begon met de rit van ${since.format(carried.at)}</p>` : ''}</div></li>`;
   };
   $('stats').innerHTML = `
     <div class="amount num">${nr(km, 0)}<small> km</small></div>
