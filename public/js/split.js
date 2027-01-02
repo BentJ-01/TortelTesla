@@ -81,3 +81,34 @@ export function splitCosts({ charges, drives }, opts = {}) {
     chargeRows: monthCharges,
   };
 }
+
+const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit' });
+const DAY_MS = 86400000;
+
+/**
+ * Dagen en weekenddagen waarop iemand de auto gebruikte. Dagen waarop hij tussen twee ritten van
+ * dezelfde persoon ergens anders dan thuis stond, tellen mee: dan had niemand anders hem.
+ * Thuis = de plaats waar de dag het vaakst begint.
+ */
+export function usageDays(rows) {
+  const sorted = [...rows].sort((a, b) => a.at - b.at);
+  const day = (t) => Date.parse(dayFormat.format(t)); // kalenderdag in België, als middernacht UTC
+  const starts = {};
+  let previous = null;
+  for (const r of sorted) {
+    if (day(r.at) !== previous && r.from) starts[r.from] = (starts[r.from] ?? 0) + 1;
+    previous = day(r.at);
+  }
+  const home = Object.entries(starts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+
+  const sets = {};
+  sorted.forEach((r, i) => {
+    const days = (sets[r.driver ?? 'Onbekend'] ??= new Set());
+    days.add(day(r.at));
+    const next = sorted[i + 1];
+    if (next && next.driver === r.driver && r.to && r.to !== home) for (let t = day(r.at); t < day(next.at); t += DAY_MS) days.add(t);
+  });
+  return Object.fromEntries(Object.entries(sets).map(([who, days]) => [who, {
+    days: days.size, weekend: [...days].filter((t) => [0, 6].includes(new Date(t).getUTCDay())).length,
+  }]));
+}

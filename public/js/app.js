@@ -1,4 +1,4 @@
-import { splitCosts, OWNER, PARTNER, SHARED, DEFAULT_CAPACITY_KWH } from './split.js';
+import { splitCosts, usageDays, OWNER, PARTNER, SHARED, DEFAULT_CAPACITY_KWH } from './split.js';
 import { fetchMonth, savePref, connectTesla, syncCharges, fetchRaw } from './api.js';
 
 const $ = (id) => document.getElementById(id);
@@ -198,11 +198,14 @@ function renderStats(r) {
   const all = Object.values(r.totals);
   const km = all.reduce((s, t) => s + t.km, 0);
   const max = Math.max(...all.map((t) => t.km));
+  const used = usageDays(r.rows);
   const row = (name, avatar, label) => {
     const t = r.totals[name];
+    const u = used[name] ?? { days: 0, weekend: 0 };
     return `<li class="p-${name.toLowerCase()}">${avatar}<div class="st"><span class="sr">${label}: </span>
       <div class="st-n num"><b>${nr(t.km, 0)} km</b>${countTrips(t.drives)}</div>
-      <div class="st-bar" aria-hidden="true"><i style="width:${max > 0 ? (t.km / max) * 100 : 0}%"></i></div></div></li>`;
+      <div class="st-bar" aria-hidden="true"><i style="width:${max > 0 ? (t.km / max) * 100 : 0}%"></i></div>
+      <small class="num">${ico('calendar')}${u.days} ${u.days === 1 ? 'dag' : 'dagen'}${u.weekend ? ` · ${u.weekend} in het weekend` : ''}</small></div></li>`;
   };
   $('stats').innerHTML = `
     <div class="amount num">${nr(km, 0)}<small> km</small></div>

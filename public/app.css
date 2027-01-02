@@ -287,3 +287,4 @@ dialog { max-height: calc(100dvh - env(safe-area-inset-top) - 24px); overscroll-
 .field .secret input { padding-right: 56px; }
 .secret .icon-btn { position: absolute; right: 4px; top: 4px; background: none; color: var(--muted); }
 #rawout { margin-bottom: 24px; }
+.st small { display: flex; align-items: center; gap: 6px; margin-top: 10px; color: var(--muted); font-size: .85rem; }

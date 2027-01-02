@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { splitCosts, canonicalDriver } from '../public/js/split.js';
+import { splitCosts, canonicalDriver, usageDays } from '../public/js/split.js';
 
 const charges = [{ at: 0, energyKwh: 50, cost: 20 }, { at: 100, energyKwh: 40, cost: 22 }];
 const d = (at, driver, s, e) => ({ at, driver, km: 10, startBattery: s, endBattery: e, energyKwh: null });
@@ -85,4 +85,16 @@ test('publieke paal: ingevuld bedrag bepaalt de prijs', () => {
 test('zelf toegevoegde laadbeurt telt mee', () => {
   const r = splitCosts({ charges: [], drives: [d(10, 'Bent', 80, 60)] }, { capacityKwh: 75, extraCharges: { 5: { kwh: 40, cost: 20 } } });
   close(r.rows[0].cost, 7.5); close(r.actual, 20); assert.equal(r.chargeRows[0].manual, true);
+});
+
+test('dagen: een weekend weg telt volledig, stilstaan thuis niet', () => {
+  const trip = (s, driver, from, to) => ({ at: Date.parse(s), driver, from, to });
+  const u = usageDays([
+    trip('2027-01-04T08:00+01:00', 'Bent', 'Vosselaar', 'Gent'), trip('2027-01-04T17:00+01:00', 'Bent', 'Gent', 'Vosselaar'), // maandag
+    trip('2027-01-06T08:00+01:00', 'Bent', 'Vosselaar', 'Gent'), trip('2027-01-06T17:00+01:00', 'Bent', 'Gent', 'Vosselaar'), // woensdag
+    trip('2027-01-08T19:00+01:00', 'Hannah', 'Vosselaar', 'Luik'), trip('2027-01-10T20:00+01:00', 'Hannah', 'Luik', 'Vosselaar'), // vrijdag tot zondag
+    trip('2027-01-12T00:30+01:00', 'Hannah', 'Vosselaar', 'Vosselaar'), // net na middernacht = dinsdag
+  ]);
+  assert.deepEqual(u, { Bent: { days: 2, weekend: 0 }, Hannah: { days: 4, weekend: 2 } });
+  assert.deepEqual(usageDays([]), {});
 });
