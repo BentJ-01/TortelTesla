@@ -125,6 +125,10 @@ test('volgt de auto vanzelf; signaal van Hannah bepaalt de bestuurder', async ()
   assert.ok(Math.abs(d.drives[1].km - 12) < 0.01);
   assert.ok(Math.abs(d.drives[1].energyKwh - 1.86) < 0.01);
   assert.equal(d.drives[1].to, 'Vosselaar');
+  assert.equal(typeof d.drives[1].endAt, 'number');
+  assert.equal(d.before, null);
+  const later = await (await api('GET', `/data?from=${d.drives[1].at}&to=${Date.now() + 1e9}`)).json();
+  assert.deepEqual([later.before.at, later.before.driver, later.before.to], [d.drives[0].at, 'Bent', 'Vosselaar']);
   assert.equal(d.status.tracking, false);
   assert.equal(d.status.error, null);
   assert.ok(seen.refresh > 0);
@@ -195,6 +199,9 @@ test('andere accucapaciteit: ritten worden herrekend', async () => {
   await api('PUT', '/pref', { body: { kind: 'cfg', key: 'cap', value: '60,5' } });
   assert.ok(Math.abs(await kwh() - 1.815) < 0.001);
   await api('PUT', '/pref', { body: { kind: 'cfg', key: 'cap', value: null } });
+  assert.equal((await api('PUT', '/pref', { body: { kind: 'cfg', key: 'homes', value: 'Gent, Oostende' } })).status, 200);
+  assert.equal((await data()).prefs.cfg.homes, 'Gent, Oostende');
+  await api('PUT', '/pref', { body: { kind: 'cfg', key: 'homes', value: null } });
   assert.ok(Math.abs(await kwh() - 1.86) < 0.001);
 });
 

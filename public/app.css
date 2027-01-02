@@ -275,6 +275,7 @@ dialog { max-height: calc(100dvh - env(safe-area-inset-top) - 24px); overscroll-
 .steps div .i { width: 16px; height: 16px; vertical-align: -2px; }
 .unit { display: grid; grid-template-columns: 84px 3.4em; gap: 8px; align-items: center; font-size: .9rem; color: var(--muted); }
 .unit input { width: 100%; min-height: 48px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); font-size: 1rem; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.set .wide { grid-column: 2 / -1; width: 100%; min-height: 48px; margin-top: 6px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); font-size: 1rem; font-weight: 600; }
 #sheet .err { grid-column: 2 / -1; color: var(--warn); font-weight: 600; }
 .err:empty { display: none !important; }
 #sheet [aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--warn); }
@@ -288,3 +289,4 @@ dialog { max-height: calc(100dvh - env(safe-area-inset-top) - 24px); overscroll-
 .secret .icon-btn { position: absolute; right: 4px; top: 4px; background: none; color: var(--muted); }
 #rawout { margin-bottom: 24px; }
 .st small { display: flex; align-items: center; gap: 6px; margin-top: 10px; color: var(--muted); font-size: .85rem; }
+#stats > .pill { margin-top: 16px; }

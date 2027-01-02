@@ -87,7 +87,7 @@ const PREFS = {
   freeCharges: (k, v) => /^\d{1,15}$/.test(k) && v === true,
   chargeCosts: (k, v) => /^\d{1,15}$/.test(k) && amount(v), // betaald bij een lader die Tesla niet kent
   extraCharges: (k, v) => /^\d{1,15}$/.test(k) && amount(v?.kwh) && v.kwh > 0 && amount(v.cost) && Object.keys(v).length === 2,
-  cfg: (k, v) => ['cap', 'home'].includes(k) && typeof v === 'string' && v.length < 10,
+  cfg: (k, v) => ['cap', 'home', 'homes'].includes(k) && typeof v === 'string' && v.length < (k === 'homes' ? 200 : 10), // homes = thuisplaatsen
 };
 
 export class Car extends DurableObject {
@@ -308,7 +308,7 @@ export class Car extends DurableObject {
   async read(from, to) {
     const back = from - 45 * DAY; // een rit begin van de maand gebruikt de vorige laadprijs
     const drives = this.sql.exec('SELECT * FROM trips WHERE at >= ? AND at < ? ORDER BY at', from, to).toArray()
-      .map((t) => ({ at: t.at, driver: t.driver, km: t.km, energyKwh: t.kwh, from: t.from_place, to: t.to_place }));
+      .map((t) => ({ at: t.at, endAt: t.end_at, driver: t.driver, km: t.km, energyKwh: t.kwh, from: t.from_place, to: t.to_place }));
     const paid = this.sql.exec('SELECT * FROM superchargers WHERE until >= ? AND at < ? ORDER BY at', back, to + DAY).toArray();
     const detected = this.sql.exec('SELECT * FROM detected WHERE at >= ? AND at < ?', back, to + DAY).toArray();
     const other = [];
@@ -326,8 +326,11 @@ export class Car extends DurableObject {
       ...paid.map((p) => ({ at: p.at, energyKwh: p.battery ?? p.kwh, billedKwh: p.kwh, cost: p.cost, place: p.place, supercharger: true })),
       ...other.map((d) => ({ at: d.at, energyKwh: d.kwh, cost: null, place: d.place, supercharger: false })),
     ].filter((c) => c.at >= back && c.at < to).sort((a, b) => a.at - b.at);
+    // De rit vóór deze periode: wie de auto toen ergens liet staan, had hem bij het begin nog
+    const b = this.sql.exec('SELECT * FROM trips WHERE at < ? ORDER BY at DESC LIMIT 1', from).toArray()[0];
+    const before = b ? { at: b.at, endAt: b.end_at, driver: b.driver, to: b.to_place } : null;
     return {
-      drives, charges,
+      drives, charges, before,
       prefs: Object.fromEntries(Object.keys(PREFS).map((k) => [k, this.prefs(k)])),
       status: { linked: this.linked(), tracking: Boolean(this.state().trip), seen: this.get('seen'), synced: this.get('synced'), error: this.get('error'), polls: this.get('polls'), startCode: this.startCode(), phones: this.get('phones') },
     };

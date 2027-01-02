@@ -53,8 +53,8 @@
    "startBattery": 70,
    "endBattery": 66,
    "energyKwh": null,
-   "from": "Thuis",
-   "to": "Vosselaar"
+   "from": "Vosselaar",
+   "to": "Thuis"
   },
   {
    "at": 1765031400000,
@@ -63,8 +63,8 @@
    "startBattery": 66,
    "endBattery": 56,
    "energyKwh": null,
-   "from": "Thuis",
-   "to": "Antwerpen"
+   "from": "Antwerpen",
+   "to": "Thuis"
   },
   {
    "at": 1765098900000,
@@ -73,8 +73,8 @@
    "startBattery": 56,
    "endBattery": 49,
    "energyKwh": null,
-   "from": "Thuis",
-   "to": "Mechelen"
+   "from": "Mechelen",
+   "to": "Thuis"
   },
   {
    "at": 1765476000000,
@@ -83,8 +83,8 @@
    "startBattery": 88,
    "endBattery": 66,
    "energyKwh": null,
-   "from": "Thuis",
-   "to": "Brussel"
+   "from": "Brussel",
+   "to": "Thuis"
   },
   {
    "at": 1765628400000,
@@ -93,8 +93,8 @@
    "startBattery": 66,
    "endBattery": 61,
    "energyKwh": null,
-   "from": "Thuis",
-   "to": "Turnhout"
+   "from": "Turnhout",
+   "to": "Thuis"
   },
   {
    "at": 1765791900000,
@@ -103,8 +103,8 @@
    "startBattery": 61,
    "endBattery": 55,
    "energyKwh": null,
-   "from": "Thuis",
-   "to": "Geel"
+   "from": "Geel",
+   "to": "Thuis"
   },
   {
    "at": 1766056200000,

@@ -1,5 +1,6 @@
 // Tesla Fleet API. Alleen uitlezen; deze server stuurt nooit commando's naar de auto.
 import PLACES from './places.js';
+import BELGIUM from './belgium.js';
 
 // Elk Tesla-account hoort bij één regio; een andere regio antwoordt met fout 421.
 export const EU = 'https://fleet-api.prd.eu.vn.cloud.tesla.com';
@@ -78,8 +79,39 @@ export async function chargingHistory(api, access, vin, from, to) {
   return all;
 }
 
+// Gemeentegrenzen klaarzetten: per gemeente alle ringen [lon, lat, lon, lat, ...] en het omhullende vak
+const { scale, translate } = BELGIUM;
+const arcs = BELGIUM.arcs.map((a) => {
+  let x = 0, y = 0;
+  return Array.from({ length: a.length / 2 }, (_, i) => [(x += a[2 * i]) * scale[0] + translate[0], (y += a[2 * i + 1]) * scale[1] + translate[1]]);
+});
+const towns = BELGIUM.towns.map(([name, rings]) => {
+  const points = rings.map((ring) => ring.flatMap((i) => (i < 0 ? arcs[~i].toReversed() : arcs[i])));
+  const xs = points.flat().map((p) => p[0]), ys = points.flat().map((p) => p[1]);
+  return { name, points, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+});
+
+/** De Belgische gemeente waar dit punt in ligt, of null. */
+function townAt(lat, lon) {
+  for (const { name, points, box } of towns) {
+    if (lon < box[0] || lat < box[1] || lon > box[2] || lat > box[3]) continue;
+    let inside = false; // even-oneven, dus een gat (enclave) telt vanzelf niet mee
+    for (const ring of points) {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [x1, y1] = ring[i], [x2, y2] = ring[j];
+        if ((y1 > lat) !== (y2 > lat) && lon < ((x2 - x1) * (lat - y1)) / (y2 - y1) + x1) inside = !inside;
+      }
+    }
+    if (inside) return name;
+  }
+  return null;
+}
+
+/** Plaatsnaam: in België de gemeente, daarbuiten het dichtstbijzijnde centrum. */
 export function nearestPlace(lat, lon) {
   if (lat == null || lon == null) return null;
+  const town = townAt(lat, lon);
+  if (town) return town;
   const kx = Math.cos((lat * Math.PI) / 180) * 111.3;
   let best = null, bd = 20 ** 2; // verder dan 20 km: liever niets
   for (const p of PLACES) {

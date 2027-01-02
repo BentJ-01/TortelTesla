@@ -62,7 +62,7 @@ export function splitCosts({ charges, drives }, opts = {}) {
     const driver = overrides[d.at] ?? detected;
     const t = totals[driver ?? 'Onbekend'];
     t.km += d.km ?? 0; t.kwh += kwh; t.cost += cost; t.drives += 1;
-    rows.push({ at: d.at, driver, detected, overridden: overrides[d.at] != null, km: d.km ?? 0, kwh, price, cost, freePrice: prev?.free ?? false, from: d.from ?? null, to: d.to ?? null });
+    rows.push({ at: d.at, endAt: d.endAt ?? null, driver, detected, overridden: overrides[d.at] != null, km: d.km ?? 0, kwh, price, cost, freePrice: prev?.free ?? false, from: d.from ?? null, to: d.to ?? null });
   }
 
   const perPerson = {
@@ -83,32 +83,37 @@ export function splitCosts({ charges, drives }, opts = {}) {
 }
 
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit' });
-const DAY_MS = 86400000;
+const QUARTER = 15 * 60000;
+/** Zo lang moet de auto op één dag van huis zijn om als dag te tellen. */
+export const DAY_HOURS = 4;
+const placeKey = (p) => p.trim().toLowerCase();
 
 /**
- * Dagen en weekenddagen waarop iemand de auto gebruikte. Dagen waarop hij tussen twee ritten van
- * dezelfde persoon ergens anders dan thuis stond, tellen mee: dan had niemand anders hem.
- * Thuis = de plaats waar de dag het vaakst begint.
+ * Hoelang de auto per persoon van huis was, want alleen dan kan de ander hem niet gebruiken.
+ * Rijden telt altijd. Staat hij geparkeerd buiten alle thuisplaatsen, dan telt die tijd voor wie er
+ * het laatst mee reed. Een onbekende plaats telt niet.
+ * homes = bv. "Gent, Oostende"; before = de laatste rit vóór de periode.
  */
-export function usageDays(rows) {
-  const sorted = [...rows].sort((a, b) => a.at - b.at);
-  const day = (t) => Date.parse(dayFormat.format(t)); // kalenderdag in België, als middernacht UTC
-  const starts = {};
-  let previous = null;
-  for (const r of sorted) {
-    if (day(r.at) !== previous && r.from) starts[r.from] = (starts[r.from] ?? 0) + 1;
-    previous = day(r.at);
-  }
-  const home = Object.entries(starts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-
-  const sets = {};
-  sorted.forEach((r, i) => {
-    const days = (sets[r.driver ?? 'Onbekend'] ??= new Set());
-    days.add(day(r.at));
-    const next = sorted[i + 1];
-    if (next && next.driver === r.driver && r.to && r.to !== home) for (let t = day(r.at); t < day(next.at); t += DAY_MS) days.add(t);
+export function usageDays(rows, { range, homes, before = null, now = Date.now() }) {
+  const until = Math.min(now, range.to);
+  const home = new Set(homes.split(',').map(placeKey));
+  const trips = [...(before ? [before] : []), ...rows].sort((a, b) => a.at - b.at);
+  const away = {}; // persoon → dag → ms
+  trips.forEach((r, i) => {
+    const next = trips[i + 1]?.at ?? until;
+    const end = r.endAt ?? r.at + ((r.km ?? 0) / 50) * 3600000;
+    const to = Math.min(until, r.to && !home.has(placeKey(r.to)) ? next : Math.min(end, next));
+    const days = (away[r.driver ?? 'Onbekend'] ??= {});
+    for (let t = Math.max(r.at, range.from); t < to; t += QUARTER) {
+      const day = dayFormat.format(t); // kalenderdag in België
+      days[day] = (days[day] ?? 0) + Math.min(QUARTER, to - t);
+    }
   });
-  return Object.fromEntries(Object.entries(sets).map(([who, days]) => [who, {
-    days: days.size, weekend: [...days].filter((t) => [0, 6].includes(new Date(t).getUTCDay())).length,
-  }]));
+  return Object.fromEntries(Object.entries(away).map(([who, perDay]) => {
+    const days = Object.keys(perDay).filter((d) => perDay[d] >= DAY_HOURS * 3600000);
+    return [who, {
+      hours: Object.values(perDay).reduce((n, ms) => n + ms, 0) / 3600000,
+      days: days.length, weekend: days.filter((d) => [0, 6].includes(new Date(d).getUTCDay())).length,
+    }];
+  }));
 }

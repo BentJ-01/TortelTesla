@@ -87,14 +87,29 @@ test('zelf toegevoegde laadbeurt telt mee', () => {
   close(r.rows[0].cost, 7.5); close(r.actual, 20); assert.equal(r.chargeRows[0].manual, true);
 });
 
-test('dagen: een weekend weg telt volledig, stilstaan thuis niet', () => {
-  const trip = (s, driver, from, to) => ({ at: Date.parse(s), driver, from, to });
+const H = 3600000;
+const jan = { from: Date.UTC(2027, 0, 1), to: Date.UTC(2027, 1, 1) };
+
+test('dagen: alleen tijd buiten de thuisplaatsen telt, voor wie het laatst reed', () => {
+  const trip = (s, e, driver, from, to) => ({ at: Date.parse(s), endAt: Date.parse(e), km: 50, driver, from, to });
+  const opts = { range: jan, now: Date.parse('2027-01-20T12:00+01:00'), homes: 'gent , Oostende' };
   const u = usageDays([
-    trip('2027-01-04T08:00+01:00', 'Bent', 'Vosselaar', 'Gent'), trip('2027-01-04T17:00+01:00', 'Bent', 'Gent', 'Vosselaar'), // maandag
-    trip('2027-01-06T08:00+01:00', 'Bent', 'Vosselaar', 'Gent'), trip('2027-01-06T17:00+01:00', 'Bent', 'Gent', 'Vosselaar'), // woensdag
-    trip('2027-01-08T19:00+01:00', 'Hannah', 'Vosselaar', 'Luik'), trip('2027-01-10T20:00+01:00', 'Hannah', 'Luik', 'Vosselaar'), // vrijdag tot zondag
-    trip('2027-01-12T00:30+01:00', 'Hannah', 'Vosselaar', 'Vosselaar'), // net na middernacht = dinsdag
-  ]);
-  assert.deepEqual(u, { Bent: { days: 2, weekend: 0 }, Hannah: { days: 4, weekend: 2 } });
-  assert.deepEqual(usageDays([]), {});
+    trip('2027-01-02T10:00+01:00', '2027-01-02T10:10+01:00', 'Bent', 'Gent', 'Aalst'), trip('2027-01-02T10:40+01:00', '2027-01-02T10:50+01:00', 'Bent', 'Aalst', 'Gent'), // even weg
+    trip('2027-01-04T08:00+01:00', '2027-01-04T09:00+01:00', 'Bent', 'Gent', 'Aalst'), trip('2027-01-04T17:00+01:00', '2027-01-04T18:00+01:00', 'Bent', 'Aalst', 'Oostende'), // werkdag, daarna het andere huis
+    trip('2027-01-08T21:00+01:00', '2027-01-08T23:00+01:00', 'Hannah', 'Oostende', 'Luik'), trip('2027-01-10T18:00+01:00', '2027-01-10T20:00+01:00', 'Hannah', 'Luik', 'Gent'), // vrijdagavond tot zondag
+    trip('2027-01-12T10:00+01:00', '2027-01-12T11:00+01:00', 'Hannah', 'Gent', null), // plaats onbekend
+  ], opts);
+  assert.deepEqual([u.Bent.days, u.Bent.weekend, u.Hannah.days, u.Hannah.weekend], [1, 0, 2, 2]);
+  close(u.Bent.hours, 50 / 60 + 10); close(u.Hannah.hours, 48);
+  assert.deepEqual(usageDays([], opts), {});
+});
+
+test('dagen: nu nog weg, en al weg bij het begin van de maand', () => {
+  const { from } = jan, opts = { range: jan, homes: 'Gent', now: from + 16 * H };
+  close(usageDays([{ at: from + 10 * H, endAt: from + 11 * H, driver: 'Hannah', from: 'Gent', to: 'Luik' }], opts).Hannah.hours, 6);
+  const before = { at: from - 30 * H, endAt: from - 29 * H, driver: 'Hannah', to: 'Luik' };
+  const u = usageDays([{ at: from + 10 * H, endAt: from + 11 * H, driver: 'Bent', from: 'Luik', to: 'Gent' }], { ...opts, before });
+  close(u.Hannah.hours, 10); close(u.Bent.hours, 1);
+  close(usageDays([], { ...opts, before }).Hannah.hours, 16);
+  assert.equal(usageDays([], { ...opts, before: { ...before, to: 'Gent' } }).Hannah.hours, 0);
 });

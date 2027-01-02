@@ -115,6 +115,11 @@ if (!(/[#&]sleutel=/.test(location.hash) && 'standalone' in navigator)) {
         <span class="unit"><input id="cap" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-describedby="capHint capErr">kWh</span>
         <small class="err" id="capErr" role="alert"></small>
       </div>
+      <div class="set">
+        <svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg><label for="homes"><b>Thuisplaatsen</b><small id="homesHint">Gemeenten met een komma ertussen. Staat de auto ergens anders, dan telt die tijd voor wie er het laatst mee reed.</small></label>
+        <input id="homes" class="wide" type="text" enterkeyhint="done" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="bv. Gent, Oostende" aria-describedby="homesHint homesErr">
+        <small class="err" id="homesErr" role="alert"></small>
+      </div>
     </section>
 
     <section id="look" aria-labelledby="lookTitle">

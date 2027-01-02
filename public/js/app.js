@@ -1,4 +1,4 @@
-import { splitCosts, usageDays, OWNER, PARTNER, SHARED, DEFAULT_CAPACITY_KWH } from './split.js';
+import { splitCosts, usageDays, canonicalDriver, OWNER, PARTNER, SHARED, DEFAULT_CAPACITY_KWH } from './split.js';
 import { fetchMonth, savePref, connectTesla, syncCharges, fetchRaw } from './api.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,7 +16,7 @@ const now = new Date();
 const current = { y: now.getUTCFullYear(), m: now.getUTCMonth() };
 let ym = { ...current };
 let server = store.get('server', { url: '', key: '' }); // per toestel; de rest komt van de server en is gedeeld
-const DEFAULT_CFG = { cap: String(DEFAULT_CAPACITY_KWH), home: '' };
+const DEFAULT_CFG = { cap: String(DEFAULT_CAPACITY_KWH), home: '', homes: '' };
 let cfg = { ...DEFAULT_CFG, ...store.get('cfg', {}) };
 let overrides = store.get('overrides', {}); // { [rit-starttijd]: 'Bent' | 'Hannah' | 'Samen' }
 let freeCharges = store.get('freeCharges', {}); // { [laadbeurt-starttijd]: true } = gratis
@@ -194,22 +194,27 @@ function render() {
 }
 
 // Overzicht: aantal ritten en kilometers per persoon in de gekozen maand
+const hoursAway = (h) => (h > 0 && h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${nr(h, 0)} u`);
 function renderStats(r) {
   const all = Object.values(r.totals);
   const km = all.reduce((s, t) => s + t.km, 0);
   const max = Math.max(...all.map((t) => t.km));
-  const used = usageDays(r.rows);
+  const homes = cfg.homes || (isDemo() ? 'Thuis' : '');
+  const b = data.before;
+  const before = b && { ...b, driver: overrides[b.at] ?? canonicalDriver(b.driver) };
+  const used = homes ? usageDays(r.rows, { range: range(), homes, before, now: isDemo() ? range().to : Date.now() }) : null; // zonder thuisplaats weten we niet wat 'weg' is
   const row = (name, avatar, label) => {
     const t = r.totals[name];
-    const u = used[name] ?? { days: 0, weekend: 0 };
+    const u = used?.[name] ?? { hours: 0, days: 0, weekend: 0 };
     return `<li class="p-${name.toLowerCase()}">${avatar}<div class="st"><span class="sr">${label}: </span>
       <div class="st-n num"><b>${nr(t.km, 0)} km</b>${countTrips(t.drives)}</div>
       <div class="st-bar" aria-hidden="true"><i style="width:${max > 0 ? (t.km / max) * 100 : 0}%"></i></div>
-      <small class="num">${ico('calendar')}${u.days} ${u.days === 1 ? 'dag' : 'dagen'}${u.weekend ? ` · ${u.weekend} in het weekend` : ''}</small></div></li>`;
+      ${used ? `<small class="num">${ico('clock')}${hoursAway(u.hours)} van huis${u.days ? ` · ${u.days} ${u.days === 1 ? 'dag' : 'dagen'}${u.weekend ? ` (${u.weekend} weekend)` : ''}` : ''}</small>` : ''}</div></li>`;
   };
   $('stats').innerHTML = `
     <div class="amount num">${nr(km, 0)}<small> km</small></div>
     <p class="sub">${countTrips(r.rows.length)}</p>
+    ${used ? '' : `<button type="button" class="pill" data-open="settings">${ico('house')}Vul jullie thuisplaatsen in${ico('chevron-right')}</button>`}
     <ul class="people">${row(PARTNER, mii(PARTNER), PARTNER)}${row(OWNER, mii(OWNER), OWNER)}${row(SHARED, pair(), SHARED)}${r.unassigned ? row('Onbekend', '<span class="mii ph" aria-hidden="true">?</span>', 'Nog geen bestuurder') : ''}</ul>`;
 }
 
@@ -298,7 +303,9 @@ function ago(at) {
 const CFG_FIELDS = {
   home: (x) => (x == null || x > 5 ? 'Vul een prijs per kWh in, bijvoorbeeld 0,30.' : ''),
   cap: (x) => (x == null || x < 10 || x > 200 ? 'Vul een getal tussen 10 en 200 in.' : ''),
+  homes: (x) => (x.length >= 200 ? 'Dat is te lang.' : ''),
 };
+const cleanHomes = (v) => v.split(',').map((p) => p.trim()).filter(Boolean).join(', ');
 let shownAt = 0; // sinds wanneer de laatste foutmelding zichtbaar is
 const dirty = (el) => el.value !== el.defaultValue;
 function fieldError(el, msg) {
@@ -372,8 +379,8 @@ document.querySelectorAll('input[name="theme"]').forEach((i) => i.addEventListen
 /** Controleer en bewaar één kostenveld. Geeft false terug als de invoer niet klopt. */
 function saveCfg(el) {
   if (!dirty(el)) { fieldError(el, ''); return true; }
-  const k = el.id, v = el.value.replace(/[€\s]/g, '') || DEFAULT_CFG[k];
-  const msg = v && CFG_FIELDS[k](parseAmount(v));
+  const k = el.id, v = (k === 'homes' ? cleanHomes(el.value) : el.value.replace(/[€\s]/g, '')) || DEFAULT_CFG[k];
+  const msg = v && CFG_FIELDS[k](k === 'homes' ? v : parseAmount(v));
   fieldError(el, msg);
   if (msg) return false;
   const old = el.defaultValue;
