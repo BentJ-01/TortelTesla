@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { splitCosts, canonicalDriver, usageDays } from '../public/js/split.js';
+import { splitCosts, canonicalDriver, usageDays, isHome } from '../public/js/split.js';
 
 const charges = [{ at: 0, energyKwh: 50, cost: 20 }, { at: 100, energyKwh: 40, cost: 22 }];
 const d = (at, driver, s, e) => ({ at, driver, km: 10, startBattery: s, endBattery: e, energyKwh: null });
@@ -123,4 +123,13 @@ test('dagen: te laat afgesloten rit telt niet als uren rijden, en je ziet waar d
   close(u.hours, 0.9 + 5);
   assert.deepEqual(u.places.map(([p]) => p), ['Luik', 'rijden']);
   close(u.places[0][1], 3);
+});
+
+test('thuisplaatsen: elke schrijfwijze werkt, een deel van een naam niet', () => {
+  for (const homes of ['Gent, Oostende', 'gent en oostende', 'Gent/Oostende', 'Gent Oostende.', 'Gent;Oostende']) {
+    assert.ok(isHome('Gent', homes) && isHome('Oostende', homes), homes);
+    assert.ok(!isHome('Aalst', homes));
+  }
+  assert.ok(isHome('Sint-Niklaas', 'Sint-Niklaas, Gent'));
+  assert.ok(!isHome('Gent', 'Gentbrugge') && !isHome('Genk', '') && !isHome('Brugge', 'Sint-Brugge'));
 });

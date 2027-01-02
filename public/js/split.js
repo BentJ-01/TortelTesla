@@ -88,7 +88,11 @@ const QUARTER = 15 * 60000;
 export const DAY_HOURS = 4;
 /** Naam voor rijtijd in de lijst van plaatsen. */
 export const DRIVING = 'rijden';
-const placeKey = (p) => p.trim().toLowerCase();
+/** Staat deze plaats in de ingevulde thuisplaatsen? Maakt niet uit of er een komma, "en" of spatie tussen staat. */
+export function isHome(place, homes) {
+  const words = (t) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}-]+/gu, ' ').trim()} `;
+  return words(homes).includes(words(place));
+}
 
 /**
  * Hoelang de auto per persoon van huis was, want alleen dan kan de ander hem niet gebruiken.
@@ -99,7 +103,6 @@ const placeKey = (p) => p.trim().toLowerCase();
  */
 export function usageDays(rows, { range, homes, before = null, now = Date.now() }) {
   const until = Math.min(now, range.to);
-  const home = new Set(homes.split(',').map(placeKey));
   const trips = [...(before ? [before] : []), ...rows].sort((a, b) => a.at - b.at);
   const away = {}; // persoon → dag → ms
   trips.forEach((r, i) => {
@@ -116,7 +119,7 @@ export function usageDays(rows, { range, homes, before = null, now = Date.now() 
       }
     };
     count(r.at, end, DRIVING);
-    if (r.to && !home.has(placeKey(r.to))) count(end, Math.min(next, until), r.to);
+    if (r.to && !isHome(r.to, homes)) count(end, Math.min(next, until), r.to);
   });
   return Object.fromEntries(Object.entries(away).map(([who, { days: perDay, places }]) => {
     const days = Object.keys(perDay).filter((d) => perDay[d] >= DAY_HOURS * 3600000);

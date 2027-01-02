@@ -8,6 +8,10 @@ const DAY = 86400000;
 const RESERVE = 150; // aanvragen per maand die we overhouden voor laadbeurten en koppelen
 const KEY_PATH = '/.well-known/appspecific/com.tesla.3p.public-key.pem';
 
+// Vóór 2 januari 2027 kreeg een plek de naam van het dichtstbijzijnde centrum, in Brussel in het Frans.
+// Grote delen van Schaarbeek heetten toen zo; nieuwe ritten krijgen deze Franse namen nooit meer.
+const OLD_NAMES = { Schaerbeek: 'Schaarbeek', 'Saint-Josse-ten-Noode': 'Schaarbeek' };
+
 const PREVIEW = /bot|whatsapp|facebookexternalhit|preview/i; // chat-apps openen een link zelf voor een voorbeeld
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -308,9 +312,10 @@ export class Car extends DurableObject {
     return true;
   }
   async read(from, to) {
+    const name = (p) => OLD_NAMES[p] ?? p;
     const back = from - 45 * DAY; // een rit begin van de maand gebruikt de vorige laadprijs
     const drives = this.sql.exec('SELECT * FROM trips WHERE at >= ? AND at < ? ORDER BY at', from, to).toArray()
-      .map((t) => ({ at: t.at, endAt: t.end_at, driver: t.driver, km: t.km, energyKwh: t.kwh, from: t.from_place, to: t.to_place }));
+      .map((t) => ({ at: t.at, endAt: t.end_at, driver: t.driver, km: t.km, energyKwh: t.kwh, from: name(t.from_place), to: name(t.to_place) }));
     const paid = this.sql.exec('SELECT * FROM superchargers WHERE until >= ? AND at < ? ORDER BY at', back, to + DAY).toArray();
     const detected = this.sql.exec('SELECT * FROM detected WHERE at >= ? AND at < ?', back, to + DAY).toArray();
     const other = [];
@@ -326,11 +331,11 @@ export class Car extends DurableObject {
     }
     const charges = [
       ...paid.map((p) => ({ at: p.at, energyKwh: p.battery ?? p.kwh, billedKwh: p.kwh, cost: p.cost, place: p.place, supercharger: true })),
-      ...other.map((d) => ({ at: d.at, energyKwh: d.kwh, cost: null, place: d.place, supercharger: false })),
+      ...other.map((d) => ({ at: d.at, energyKwh: d.kwh, cost: null, place: name(d.place), supercharger: false })),
     ].filter((c) => c.at >= back && c.at < to).sort((a, b) => a.at - b.at);
     // De rit vóór deze periode: wie de auto toen ergens liet staan, had hem bij het begin nog
     const b = this.sql.exec('SELECT * FROM trips WHERE at < ? ORDER BY at DESC LIMIT 1', from).toArray()[0];
-    const before = b ? { at: b.at, endAt: b.end_at, km: b.km, driver: b.driver, to: b.to_place } : null;
+    const before = b ? { at: b.at, endAt: b.end_at, km: b.km, driver: b.driver, to: name(b.to_place) } : null;
     return {
       drives, charges, before,
       prefs: Object.fromEntries(Object.keys(PREFS).map((k) => [k, this.prefs(k)])),
